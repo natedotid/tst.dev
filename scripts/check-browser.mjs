@@ -1,0 +1,271 @@
+// Opens the built site (out/) in real browsers and goes through the main
+// tools: the parts unit tests can't reach, such as Web Crypto in the browser,
+// saved input, the regex worker, and the security policy.
+//
+//   npm run build && npm run check:browser
+//   node scripts/check-browser.mjs chromium     one browser only
+//
+// First run: npx playwright install chromium webkit
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import * as playwright from "playwright";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const out = join(root, "out");
+if (!existsSync(join(out, "index.html"))) {
+  console.error("out/ is missing. Run npm run build first.");
+  process.exit(1);
+}
+
+// The policy documented in the README is the one tested.
+const policy = /^Content-Security-Policy: (.+)$/m.exec(readFileSync(join(root, "README.md"), "utf8"))?.[1];
+if (!policy) throw new Error("no Content-Security-Policy line in README.md");
+
+const TYPES = {
+  ".css": "text/css",
+  ".html": "text/html; charset=utf-8",
+  ".ico": "image/x-icon",
+  ".js": "text/javascript",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".txt": "text/plain; charset=utf-8",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".xml": "application/xml",
+};
+
+// Same URL rules as cloudfront/viewer-request.js.
+const server = createServer((req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, "http://localhost").pathname));
+  let file = join(out, extname(path) ? path : join(path, "index.html"));
+  const found = existsSync(file) && statSync(file).isFile();
+  if (!found) file = join(out, "404.html");
+  res.writeHead(found ? 200 : 404, {
+    "content-type": TYPES[extname(file)] ?? "application/octet-stream",
+    "content-security-policy": policy,
+  });
+  res.end(readFileSync(file));
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const base = `http://localhost:${server.address().port}`;
+
+let failures = 0;
+function check(name, ok, detail = "") {
+  if (!ok) failures++;
+  console.log(`  ${ok ? "ok  " : "FAIL"} ${name}${ok || detail === "" ? "" : `\n         got: ${detail}`}`);
+}
+
+const json = (route, body) =>
+  route.fulfill({
+    contentType: "application/json",
+    headers: { "access-control-allow-origin": "*" },
+    body: JSON.stringify(body),
+  });
+
+const TOOL_PATHS = [
+  "jwt", "json", "diff", "regex", "hash", "epoch", "cron", "url", "csv", "dns",
+  "email/headers", "email/dkim", "generate/uuid", "generate/password", "reference/status",
+];
+
+async function run(engine) {
+  console.log(`\n${engine}`);
+  const browser = await playwright[engine].launch();
+
+  /** Run `body` in a clean profile, and fail on any page error or policy violation. */
+  async function scenario(name, body, options = {}) {
+    const context = await browser.newContext(options);
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      // A failed request is part of some scenarios; everything else isn't.
+      if (m.type() === "error" && !/Failed to load resource|access control|CORS/i.test(m.text())) errors.push(m.text());
+    });
+    // Nothing leaves the machine. Scenarios add their own replies on top.
+    await page.route((url) => url.origin !== base, (route) => route.abort());
+    try {
+      await body(page, context);
+    } catch (e) {
+      check(name, false, e.message.split("\n")[0]);
+    }
+    check(`${name}: no errors in the console`, errors.length === 0, errors.join(" | ").slice(0, 300));
+    await context.close();
+  }
+
+  const editor = (page, label) => page.getByRole("textbox", { name: label, exact: true });
+  async function typeInto(page, label, text) {
+    await editor(page, label).click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.insertText(text);
+  }
+
+  await scenario("pages", async (page) => {
+    for (const path of ["", ...TOOL_PATHS.map((p) => `${p}/`), "email/", "generate/", "reference/"]) {
+      const res = await page.goto(`${base}/${path}`);
+      const headings = await page.locator("h1").count();
+      check(`/${path} loads`, res.status() === 200 && headings === 1, `${res.status()}, ${headings} h1`);
+    }
+    await page.goto(base);
+    const links = await page.locator("main a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+    const missing = TOOL_PATHS.filter((p) => !links.includes(`/${p}/`));
+    check("the home page links every tool", missing.length === 0, missing.join(", "));
+  });
+
+  await scenario(
+    "phone width",
+    async (page) => {
+      const wide = [];
+      for (const path of ["", ...TOOL_PATHS.map((p) => `${p}/`)]) {
+        await page.goto(`${base}/${path}`);
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (over > 0) wide.push(`/${path} by ${over}px`);
+      }
+      check("no page scrolls sideways", wide.length === 0, wide.join(", "));
+    },
+    { viewport: { width: 375, height: 740 } },
+  );
+
+  await scenario("home", async (page) => {
+    await page.goto(base);
+    await page.getByLabel("Text to identify").fill("1700000000");
+    await page.getByRole("link", { name: "Open the Epoch Converter" }).click();
+    await page.waitForURL("**/epoch/");
+    check("a pasted timestamp links to its tool", true);
+    await page.getByRole("button", { name: "All tools" }).click();
+    const focused = await page.evaluate(() => document.activeElement?.textContent);
+    check("the tools menu takes focus", focused === "JWT Inspector", focused);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByPlaceholder("Search tools").waitFor();
+    await page.keyboard.type("dkim key");
+    await page.keyboard.press("Enter");
+    await page.waitForURL("**/email/dkim/");
+    check("search opens a tool", true);
+  });
+
+  await scenario("saved input", async (page) => {
+    for (const [path, label] of [
+      ["hash", "Hash input"],
+      ["regex", "Test string"],
+      ["json", "JSON input"],
+    ]) {
+      await page.goto(`${base}/${path}/`);
+      await page.getByRole("button", { name: "Remember input" }).click();
+      await typeInto(page, label, "[42]");
+      await page.waitForTimeout(500); // saving is debounced
+      await page.reload();
+      await page.getByRole("button", { name: "Remembering" }).waitFor();
+      await page.waitForTimeout(500);
+      const text = await editor(page, label).innerText();
+      check(`${path} keeps its input after a reload`, text.trim() === "[42]", text);
+      await page.getByRole("button", { name: "Remembering" }).click();
+      const left = await page.evaluate(() => localStorage.length);
+      check(`${path} deletes it when turned off`, left === 0, `${left} entries`);
+    }
+  });
+
+  await scenario("DKIM key", async (page) => {
+    await page.goto(`${base}/email/dkim/`);
+    await page.getByPlaceholder("example.com").fill("example.com");
+    await page.getByRole("button", { name: "Generate key" }).click();
+    await page.getByRole("heading", { name: "Private key" }).waitFor({ timeout: 20_000 });
+    const [plain, quoted, pem] = await page.locator("pre").allInnerTexts();
+    check("the record is complete", plain.startsWith("v=DKIM1; k=rsa; p=MII"), plain.slice(0, 40));
+    check("the quoted form is the same record", quoted.replace(/" "|"/g, "") === plain, quoted.slice(0, 40));
+    check("there is a private key", pem.startsWith("-----BEGIN PRIVATE KEY-----"), pem.slice(0, 40));
+    const target = await page.locator("main").getByRole("link", { name: "Domain Inspector" }).getAttribute("target");
+    check("the lookup link leaves this page open", target === "_blank", target);
+  });
+
+  await scenario("domain lookups", async (page) => {
+    await page.route("https://cloudflare-dns.com/**", (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const name = query.get("name");
+      const txt = query.get("type") === "16";
+      if (name === "broken.example" && txt) return json(route, { Status: 2 });
+      if (name === "_dmarc.broken.example") return route.abort();
+      if (name === "fine.example" && txt) {
+        return json(route, {
+          Status: 0,
+          Answer: [{ name, type: 16, TTL: 60, data: '"v=spf1 redirect=_spf.example.com"' }],
+        });
+      }
+      return json(route, { Status: 0, Answer: [] });
+    });
+    await page.route("https://crt.sh/**", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await json(route, [{ common_name: "old.fine.example", name_value: "old.fine.example", not_after: "2030-01-01T00:00:00" }]).catch(() => {});
+    });
+    const look = async (domain) => {
+      await page.getByLabel("Domain to look up").fill(domain);
+      await page.keyboard.press("Enter");
+      await page.getByRole("heading", { name: `${domain}, from Cloudflare` }).waitFor();
+    };
+    const main = () => page.locator("main").innerText();
+    await page.goto(`${base}/dns/`);
+    await look("fine.example");
+    check("a redirect-only SPF record isn't called open", (await main()).includes("which decides the result"));
+    await page.getByRole("button", { name: "Check certificates" }).click();
+    await look("broken.example");
+    const text = await main();
+    check("a failed TXT lookup isn't a missing SPF record", text.includes("there may still be an SPF record"));
+    check("a failed DMARC lookup isn't a missing record", /DMARC lookup failed/.test(text));
+    await page.waitForTimeout(1500);
+    check("a late reply for another domain is dropped", !(await main()).includes("old.fine.example"));
+  });
+
+  await scenario("regex", async (page) => {
+    // The worker script arrives later than the 500 ms matching limit.
+    let delayed = 0;
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      if (route.request().resourceType() !== "script" || route.request().url().includes("worker")) {
+        delayed++;
+        await new Promise((resolve) => setTimeout(resolve, 900));
+      }
+      await route.continue().catch(() => {});
+    });
+    await page.goto(`${base}/regex/`);
+    await page.getByRole("heading", { name: /^Matches \([1-9]/ }).waitFor({ timeout: 10_000 });
+    check(`a slow download isn't a slow pattern${delayed ? "" : " (download not slowed in this browser)"}`, true);
+    await typeInto(page, "Test string", `${"a".repeat(40)}!`);
+    await page.getByLabel("Regex pattern").fill("(a+)+$");
+    await page.getByText("Matching took longer").waitFor({ timeout: 10_000 });
+    check("a runaway pattern is stopped", true);
+    await page.getByLabel("Regex pattern").fill("a");
+    await page.getByRole("heading", { name: /^Matches \(1\)|^Matches \(40\)/ }).waitFor({ timeout: 10_000 });
+    check("the next pattern works", true);
+  });
+
+  await scenario("JSON and diff", async (page) => {
+    await page.goto(`${base}/json/`);
+    await typeInto(page, "JSON input", '{"id":1234567890123456789,"k":1,"k":2}');
+    await page.getByText("Repeated keys").waitFor();
+    const output = await editor(page, "Formatted output").innerText();
+    check("large numbers stay as written", output.includes("1234567890123456789"), output);
+
+    await page.goto(`${base}/diff/`);
+    await typeInto(page, "Original text", `first\n${"long line ".repeat(40)}\nsame`);
+    await typeInto(page, "Modified text", "first\nsame");
+    const tops = await page
+      .locator("span.whitespace-pre-wrap", { hasText: /^same$/ })
+      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    check("both sides stay level after a wrapped line", tops.length === 2 && tops[0] === tops[1], tops.join(", "));
+    const records = (step) => JSON.stringify(Array.from({ length: 2500 }, (_, i) => ({ id: i * step, name: `n${i * step}` })));
+    const start = Date.now();
+    await typeInto(page, "Original text", records(1));
+    await typeInto(page, "Modified text", records(3));
+    await page.getByText("too long or too different").waitFor({ timeout: 20_000 });
+    const seconds = (Date.now() - start) / 1000;
+    check("two long one-line files don't lock the page", seconds < 15, `${seconds} s`);
+  });
+
+  await browser.close();
+}
+
+const engines = process.argv.length > 2 ? process.argv.slice(2) : ["chromium", "webkit"];
+for (const engine of engines) await run(engine);
+server.close();
+console.log(failures === 0 ? "\nAll browser checks passed." : `\n${failures} browser check(s) failed.`);
+process.exit(failures === 0 ? 0 : 1);

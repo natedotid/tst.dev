@@ -2,12 +2,14 @@
 
 tst.dev is a small side project, so replies can be slow. Issues are welcome, and please open one before a pull request so we can agree on the direction first.
 
-Before submitting a change, run the checks, and make sure all three pass:
+Before submitting a change, run the checks, and make sure they all pass:
 
 ```sh
 npm test
 npm run lint
 npm run build
+npx playwright install chromium webkit   # first time only
+npm run check:browser
 ```
 
 ## Commit messages

@@ -76,6 +76,8 @@ npm run lint    # eslint
 npm run build   # static export to out/
 ```
 
+`npm run check:browser` opens the built site in Chromium and WebKit, with the README's security policy applied, and goes through the main tools. It needs a build in `out/` and, the first time, `npx playwright install chromium webkit`. DNS and crt.sh replies are made up, so it runs offline.
+
 ## Deploying
 
 `npm run build` writes the site to `out/`. Any static host works, with two requirements:
@@ -92,9 +94,9 @@ For an S3 + CloudFront deployment the usual pieces are: a private bucket with or
 - `app/` one folder per tool and section; each page is a thin server component with the route's metadata and the tool
 - `components/` the client tool components, layout, and shared UI primitives
 - `lib/` pure, framework-free logic; the pure modules are covered by co-located unit tests
-- `scripts/` Node scripts that regenerate the brand images from `public/logo.svg`
+- `scripts/` Node scripts that regenerate the brand images from `public/logo.svg`, and the browser check
 - `cloudfront/` the viewer-request function for S3 + CloudFront
-- `.github/workflows/ci.yml` runs the tests, lint, and build on push and pull request
+- `.github/workflows/ci.yml` runs the tests, lint, build, and browser check on push and pull request
 
 ## Credits
 
