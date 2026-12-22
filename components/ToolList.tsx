@@ -10,7 +10,7 @@ export function ToolList({ tools }: { tools: Pick<SiteTool, "path" | "name" | "d
         <li key={tool.path} className="border-b border-border-subtle">
           <Link
             href={`/${tool.path}/`}
-            className="group block py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="group block py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <span className="font-mono text-sm font-semibold text-foreground underline decoration-transparent underline-offset-4 transition-colors group-hover:decoration-accent">

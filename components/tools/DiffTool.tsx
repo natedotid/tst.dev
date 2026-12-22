@@ -84,9 +84,9 @@ export function DiffTool() {
           }
           className={cn(
             "inline-flex h-8 select-none items-center rounded-md border px-3 text-[13px] font-medium transition-colors",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
             jsonMode
-              ? "border-accent/40 bg-accent/15 text-accent"
+              ? "border-accent/40 bg-accent-soft text-link"
               : "border-border bg-elevated text-muted hover:text-foreground",
           )}
         >

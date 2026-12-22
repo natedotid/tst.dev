@@ -69,6 +69,39 @@ const TOOL_PATHS = [
   "email/headers", "email/dkim", "generate/uuid", "generate/password", "reference/status",
 ];
 
+/** Runs in the page: text with less than the 4.5:1 contrast that WCAG AA asks for. */
+function lowContrast() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  // Painting the colors in order also handles transparency and color-mix().
+  const paint = (colors) => {
+    for (const color of colors) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+    }
+    return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  const luminance = (rgb) => {
+    const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const found = new Set();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const text = walker.currentNode.textContent.trim();
+    const el = walker.currentNode.parentElement;
+    if (!text || el.closest("script, style, option, :disabled") || !el.checkVisibility()) continue;
+    const behind = [];
+    for (let up = el; up; up = up.parentElement) behind.unshift(getComputedStyle(up).backgroundColor);
+    const color = getComputedStyle(el).color;
+    const [low, high] = [luminance(paint(["#fff", ...behind])), luminance(paint(["#fff", ...behind, color]))].sort((a, b) => a - b);
+    const ratio = (high + 0.05) / (low + 0.05);
+    if (ratio < 4.5) found.add(`"${text.slice(0, 24)}" ${ratio.toFixed(1)}`);
+  }
+  return [...found];
+}
+
 async function run(engine) {
   console.log(`\n${engine}`);
   const browser = await playwright[engine].launch();
@@ -131,6 +164,55 @@ async function run(engine) {
     },
     { viewport: { width: 375, height: 740 } },
   );
+
+  for (const colorScheme of ["dark", "light"]) {
+    await scenario(
+      `${colorScheme} theme`,
+      async (page) => {
+        const pale = new Set();
+        const measure = async (where) => {
+          for (const found of await page.evaluate(lowContrast)) pale.add(`${where} ${found}`);
+        };
+        await page.goto(base);
+        const { background, logo } = await page.evaluate(() => ({
+          background: getComputedStyle(document.body).backgroundColor,
+          logo: document.querySelector("header img").currentSrc,
+        }));
+        check(
+          `the ${colorScheme} theme follows the device`,
+          background === (colorScheme === "light" ? "rgb(244, 245, 245)" : "rgb(26, 27, 28)") &&
+            logo.includes("on-light") === (colorScheme === "light"),
+          `${background}, ${logo}`,
+        );
+        await measure("/");
+        for (const text of ["eyJhbGciOiJub25lIn0.eyJleHAiOjE3MDAwMDAwMDB9.", '{"a":[1,true,"x"]}', "1700000000", "example.com", "Tr0ub4dor&3xyz"]) {
+          await page.getByLabel("Text to identify").fill(text);
+          await measure("/ (pasted)");
+        }
+        for (const path of TOOL_PATHS) {
+          await page.goto(`${base}/${path}/`);
+          await page.waitForTimeout(200);
+          await measure(`/${path}/`);
+        }
+        await page.goto(`${base}/json/`);
+        await typeInto(page, "JSON input", '{"text":"x","number":1,"yes":true,"none":null,"k":1,"k":2}');
+        await page.getByText("Repeated keys").waitFor();
+        await measure("/json/");
+        await typeInto(page, "JSON input", '{"text":');
+        await page.waitForTimeout(200);
+        await measure("/json/ (error)");
+        await page.goto(`${base}/diff/`);
+        await typeInto(page, "Original text", "same\nport: 8080");
+        await typeInto(page, "Modified text", "same\nport: 9090\nnew");
+        await page.waitForTimeout(400);
+        await measure("/diff/");
+        await page.getByRole("button", { name: "All tools" }).click();
+        await measure("the tools menu");
+        check(`all text can be read in the ${colorScheme} theme`, pale.size === 0, [...pale].slice(0, 12).join("; "));
+      },
+      { colorScheme },
+    );
+  }
 
   await scenario("home", async (page) => {
     await page.goto(base);

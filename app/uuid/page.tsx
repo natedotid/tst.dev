@@ -22,7 +22,7 @@ export default function UuidRedirect() {
       <h1 className="mt-3 text-2xl font-semibold">UUIDs and ULIDs</h1>
       <p className="mt-2 text-sm text-muted">
         It now lives in the Generate section.{" "}
-        <Link href="/generate/uuid/" className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent">
+        <Link href="/generate/uuid/" className="inline-link">
           Continue to /generate/uuid/
         </Link>
         .

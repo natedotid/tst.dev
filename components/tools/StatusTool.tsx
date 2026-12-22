@@ -40,7 +40,7 @@ export function StatusTool() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <div className="flex-1 overflow-hidden rounded-md border border-border bg-surface focus-within:border-accent/40">
+        <div className="flex-1 overflow-hidden rounded-md border border-border bg-surface focus-within:border-focus">
           <input
             type="text"
             value={query}

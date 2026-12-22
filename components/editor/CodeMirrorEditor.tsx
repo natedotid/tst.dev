@@ -215,7 +215,7 @@ export function CodeMirrorEditor({
     return (
       <div
         className={cn(
-          "flex flex-col overflow-hidden rounded-lg border border-border bg-surface transition-colors focus-within:border-accent/40 focus-within:ring-2 focus-within:ring-accent/40",
+          "flex flex-col overflow-hidden rounded-lg border border-border bg-surface transition-colors focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/80",
           className,
         )}
       >
@@ -227,7 +227,7 @@ export function CodeMirrorEditor({
   return (
     <div
       className={cn(
-        "flex flex-col overflow-hidden rounded-lg border border-border bg-surface transition-colors focus-within:border-accent/40 focus-within:ring-2 focus-within:ring-accent/40",
+        "flex flex-col overflow-hidden rounded-lg border border-border bg-surface transition-colors focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/80",
         className,
       )}
     >

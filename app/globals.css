@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+/* The theme follows the device. These are the dark values; the light ones
+   are in the media query below. */
 @theme {
   --font-sans: system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -24,10 +26,18 @@
   --color-foreground: #f1f2f2;
   --color-muted: #bfc2c4;
   --color-faint: #9da1a4;
-  /* Hues: accent = links and anything interactive. info and violet = syntax
+  /* Hues: accent = yellow, for underlines, borders and marks. link = text
+     that goes with it. In the light theme that text is dark, because yellow
+     on white can't be read. focus = the keyboard focus ring.
+     mark = a match in the regex tester. info and violet = syntax
      colors in the editors. Status colors are reserved for actual
      pass/fail/edge state. */
   --color-accent: #fbc523;
+  --color-accent-soft: #3c3522;
+  --color-link: #fbc523;
+  --color-link-line: #766229;
+  --color-focus: #8b7020;
+  --color-mark: #553f29;
   --color-info: #8fc7e8;
   --color-violet: #c9b1e0;
   --color-success: #84c98b;
@@ -35,8 +45,58 @@
   --color-danger: #f4837b;
 }
 
+@media (prefers-color-scheme: light) {
+  :root {
+    --color-background: #f4f5f5;
+    --color-surface: #ffffff;
+    --color-elevated: #e9ebec;
+    --color-overlay: #ffffff;
+    --color-border: #b4b9bc;
+    --color-border-subtle: #d9dcde;
+    --color-foreground: #1a1b1c;
+    --color-muted: #474c50;
+    --color-faint: #62686c;
+    --color-accent: #c28b00;
+    --color-accent-soft: #fdeeb8;
+    --color-link: #1a1b1c;
+    --color-link-line: #c28b00;
+    --color-focus: #6b7175;
+    --color-mark: #fbdc7a;
+    --color-info: #1b5e86;
+    --color-violet: #704a96;
+    --color-success: #246b31;
+    --color-warning: #944300;
+    --color-danger: #a8261c;
+  }
+}
+
 html {
-  color-scheme: dark;
+  color-scheme: light dark;
+}
+
+/* ".dev" in the header: yellow, or underlined in yellow on white. */
+@utility wordmark-dev {
+  color: var(--color-link);
+  @media (prefers-color-scheme: light) {
+    text-decoration-line: underline;
+    text-decoration-color: #fbc523;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 5px;
+  }
+}
+
+/* A link inside text. */
+@utility inline-link {
+  color: var(--color-link);
+  text-decoration-line: underline;
+  text-decoration-color: var(--color-link-line);
+  text-underline-offset: 3px;
+  @media (prefers-color-scheme: light) {
+    text-decoration-thickness: 2px;
+  }
+  &:hover {
+    text-decoration-color: var(--color-link);
+  }
 }
 
 body {

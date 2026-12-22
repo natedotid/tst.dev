@@ -211,7 +211,7 @@ export function DnsTool() {
     <div className="space-y-4">
       {/* ------------------------------- Controls ------------------------------- */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-56 flex-1 overflow-hidden rounded-md border border-border bg-surface focus-within:border-accent/40">
+        <div className="min-w-56 flex-1 overflow-hidden rounded-md border border-border bg-surface focus-within:border-focus">
           <input
             type="text"
             value={domain}
@@ -449,14 +449,14 @@ function EmailAuthPanel({
             Find the selector (the s= tag) in a message&rsquo;s DKIM-Signature header with the{" "}
             <Link
               href="/email/headers/"
-              className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
+              className="inline-link"
             >
               email header analyzer
             </Link>
             .
           </p>
           <div className="mt-2 flex items-center gap-2">
-            <div className="flex min-w-0 flex-1 items-center rounded-md border border-border bg-surface px-3 transition-colors focus-within:border-accent/40">
+            <div className="flex min-w-0 flex-1 items-center rounded-md border border-border bg-surface px-3 transition-colors focus-within:border-focus">
               <input
                 type="text"
                 value={dkimSelector}

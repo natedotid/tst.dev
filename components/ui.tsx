@@ -20,7 +20,7 @@ export function Button({ variant = "secondary", size = "md", className, type, ..
       type={type ?? "button"}
       className={cn(
         "inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors duration-150",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
         "disabled:pointer-events-none disabled:opacity-40",
         size === "sm" ? "h-7 px-2.5 text-[13px]" : "h-8 px-3 text-[13px]",
         variant === "primary" && "border border-transparent bg-foreground text-background hover:bg-foreground/85",
@@ -55,7 +55,7 @@ export function Badge({
         tone === "success" && "border-success/30 bg-success/10 text-success",
         tone === "danger" && "border-danger/30 bg-danger/10 text-danger",
         tone === "warning" && "border-warning/30 bg-warning/10 text-warning",
-        tone === "accent" && "border-accent/30 bg-accent/10 text-accent",
+        tone === "accent" && "border-accent/40 bg-accent-soft text-link",
         tone === "info" && "border-info/30 bg-info/10 text-info",
         tone === "violet" && "border-violet/30 bg-violet/10 text-violet",
         className,
@@ -225,9 +225,9 @@ export function RememberToggle({ tool, className }: { tool: string; className?: 
       }
       className={cn(
         "inline-flex h-7 select-none items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-[13px] font-medium transition-colors duration-150",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
         enabled
-          ? "border-accent/40 bg-accent/15 text-accent"
+          ? "border-accent/40 bg-accent-soft text-link"
           : "border-border bg-elevated text-muted hover:text-foreground",
         className,
       )}

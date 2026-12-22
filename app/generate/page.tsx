@@ -20,7 +20,7 @@ export default function GenerateLanding() {
       <ToolList tools={section.tools} />
       <p className="mt-6 text-sm text-muted">
         The{" "}
-        <Link href="/email/dkim/" className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent">
+        <Link href="/email/dkim/" className="inline-link">
           DKIM key generator
         </Link>{" "}
         is with the email tools.

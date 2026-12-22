@@ -46,7 +46,7 @@ export function EpochTool() {
                 placeholder="1700000000 · 1700000000000 · 2024-01-01T00:00:00Z"
                 spellCheck={false}
                 aria-label="Timestamp input"
-                className="h-9 min-w-0 flex-1 rounded-md border border-border bg-surface px-3 font-mono text-sm text-foreground outline-none transition-colors placeholder:text-faint focus:border-accent/40"
+                className="h-9 min-w-0 flex-1 rounded-md border border-border bg-surface px-3 font-mono text-sm text-foreground outline-none transition-colors placeholder:text-faint focus:border-focus"
               />
               <Button
                 variant="secondary"

@@ -33,7 +33,7 @@ function IdRow({ id }: { id: string }) {
           }
         }}
         className={
-          "shrink-0 rounded p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 " +
+          "shrink-0 rounded p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus " +
           (copied ? "text-success" : "text-faint hover:text-foreground")
         }
       >

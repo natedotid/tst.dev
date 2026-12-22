@@ -60,7 +60,7 @@ export function CronTool() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-border bg-surface px-3 transition-colors focus-within:border-accent/40">
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-border bg-surface px-3 transition-colors focus-within:border-focus">
           <input
             value={expression}
             onChange={(e) => setExpression(e.target.value)}
@@ -89,9 +89,9 @@ export function CronTool() {
               aria-pressed={format === f.id}
               className={cn(
                 "h-7 rounded-md border px-2.5 text-xs transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                 format === f.id
-                  ? "border-accent/40 bg-accent/15 text-accent"
+                  ? "border-accent/40 bg-accent-soft text-link"
                   : "border-border bg-elevated text-muted hover:text-foreground",
               )}
             >

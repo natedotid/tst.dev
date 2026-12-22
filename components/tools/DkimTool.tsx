@@ -27,7 +27,7 @@ function downloadPem(pem: string, filename: string) {
 }
 
 const inputClass =
-  "h-8 w-full rounded-md border border-border bg-surface px-2.5 font-mono text-[13px] text-foreground outline-none transition-colors placeholder:text-faint focus:border-accent/40";
+  "h-8 w-full rounded-md border border-border bg-surface px-2.5 font-mono text-[13px] text-foreground outline-none transition-colors placeholder:text-faint focus:border-focus";
 
 export function DkimTool() {
   const [selector, setSelector] = useRememberedField("email/dkim", "selector", "default");
@@ -131,7 +131,7 @@ export function DkimTool() {
                 href="/dns/"
                 target="_blank"
                 rel="noopener"
-                className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
+                className="inline-link"
               >
                 Domain Inspector
               </a>{" "}

@@ -228,7 +228,7 @@ export function HashTool() {
                     aria-pressed={hmacAlgo === algo}
                     className={cn(
                       "h-8 flex-1 font-mono text-xs font-medium transition-colors",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                       hmacAlgo === algo ? "bg-elevated text-foreground" : "bg-transparent text-muted hover:text-foreground",
                     )}
                   >
@@ -237,7 +237,7 @@ export function HashTool() {
                 ))}
               </div>
 
-              <div className="overflow-hidden rounded-md border border-border bg-surface focus-within:border-accent/40">
+              <div className="overflow-hidden rounded-md border border-border bg-surface focus-within:border-focus">
                 <input
                   type="text"
                   value={hmacKey}
@@ -293,7 +293,7 @@ export function HashTool() {
                   aria-pressed={codecFormat === format}
                   className={cn(
                     "h-8 flex-1 text-[13px] font-medium transition-colors",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                     codecFormat === format
                       ? "bg-elevated text-foreground"
                       : "bg-transparent text-muted hover:text-foreground",
@@ -312,7 +312,7 @@ export function HashTool() {
                   aria-pressed={codecMode === mode}
                   className={cn(
                     "h-8 flex-1 text-[13px] font-medium capitalize transition-colors",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                     codecMode === mode
                       ? "bg-elevated text-foreground"
                       : "bg-transparent text-muted hover:text-foreground",
@@ -324,7 +324,7 @@ export function HashTool() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-md border border-border bg-surface focus-within:border-accent/40">
+          <div className="overflow-hidden rounded-md border border-border bg-surface focus-within:border-focus">
             <textarea
               value={codecInput}
               onChange={(e) => setCodecInput(e.target.value)}

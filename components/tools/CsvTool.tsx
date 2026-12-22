@@ -109,7 +109,7 @@ export function CsvTool() {
               aria-pressed={direction === d}
               className={cn(
                 "h-8 px-3 text-[13px] font-medium transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                 direction === d ? "bg-elevated text-foreground" : "bg-transparent text-muted hover:text-foreground",
               )}
             >
@@ -129,7 +129,7 @@ export function CsvTool() {
                   aria-pressed={delimiter === d.id}
                   className={cn(
                     "h-8 px-3 text-[13px] font-medium transition-colors",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                     delimiter === d.id ? "bg-elevated text-foreground" : "bg-transparent text-muted hover:text-foreground",
                   )}
                 >
@@ -145,9 +145,9 @@ export function CsvTool() {
               title={header ? "First row is used as object keys" : "Rows are emitted as arrays"}
               className={cn(
                 "inline-flex h-8 select-none items-center rounded-md border px-3 text-[13px] font-medium transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                 header
-                  ? "border-accent/40 bg-accent/15 text-accent"
+                  ? "border-accent/40 bg-accent-soft text-link"
                   : "border-border bg-elevated text-muted hover:text-foreground",
               )}
             >

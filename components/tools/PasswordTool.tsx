@@ -119,7 +119,7 @@ export function PasswordTool() {
               aria-pressed={mode === m.id}
               className={cn(
                 "h-8 px-3 text-[13px] font-medium transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                 mode === m.id ? "bg-elevated text-foreground" : "bg-transparent text-muted hover:text-foreground",
               )}
             >
@@ -187,7 +187,7 @@ export function PasswordTool() {
                 id="pw-sep"
                 value={separator}
                 onChange={(e) => setSeparator(e.target.value)}
-                className="h-7 rounded-md border border-border bg-elevated px-2 font-mono text-[13px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                className="h-7 rounded-md border border-border bg-elevated px-2 font-mono text-[13px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
                 <option value=" ">space</option>
                 <option value="-">dash</option>
@@ -219,7 +219,7 @@ export function PasswordTool() {
                 id="pw-enc"
                 value={tokenEncoding}
                 onChange={(e) => setTokenEncoding(e.target.value as TokenEncoding)}
-                className="h-7 rounded-md border border-border bg-elevated px-2 font-mono text-[13px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                className="h-7 rounded-md border border-border bg-elevated px-2 font-mono text-[13px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
                 <option value="hex">hex</option>
                 <option value="base64url">base64url</option>
@@ -254,7 +254,7 @@ export function PasswordTool() {
           spellCheck={false}
           autoComplete="off"
           aria-label="Password to check"
-          className="w-full rounded-md border border-border bg-elevated/50 px-3 py-2 font-mono text-sm text-foreground outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="w-full rounded-md border border-border bg-elevated/50 px-3 py-2 font-mono text-sm text-foreground outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-focus"
         />
         {checkEst && (
           <div className="flex flex-wrap items-center gap-2">

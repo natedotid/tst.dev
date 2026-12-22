@@ -30,9 +30,12 @@ export function Header({
         <Link href="/" className="flex items-center gap-2.5" aria-label="tst.dev home">
           {/* public/logo.svg is the canonical mark (icon-only, 16:13); w-auto
               keeps its aspect at a fixed 36px height. */}
-          <img src="/logo.svg" alt="" aria-hidden className="h-9 w-auto" />
+          <picture>
+            <source srcSet="/logo-on-light.svg" media="(prefers-color-scheme: light)" />
+            <img src="/logo.svg" alt="" aria-hidden className="h-9 w-auto" />
+          </picture>
           <span className="font-mono text-lg font-semibold tracking-tight">
-            tst<span className="text-accent">.dev</span>
+            tst<span className="wordmark-dev">.dev</span>
           </span>
         </Link>
 
@@ -43,7 +46,7 @@ export function Header({
             data-tools-menu-trigger
             aria-haspopup="menu"
             aria-expanded={toolsOpen}
-            className="inline-flex h-9 items-center rounded-md px-3 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="inline-flex h-9 items-center rounded-md px-3 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             All tools
           </button>
@@ -51,7 +54,7 @@ export function Header({
             type="button"
             onClick={onOpenCommand}
             aria-label="Search tools"
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <Search size={14} />
             <span className="hidden sm:inline">Search</span>

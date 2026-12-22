@@ -20,7 +20,7 @@ export default function EmailLanding() {
       <ToolList tools={section.tools} />
       <p className="mt-6 text-sm text-muted">
         To see what a domain publishes, use the{" "}
-        <Link href="/dns/" className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent">
+        <Link href="/dns/" className="inline-link">
           Domain Inspector
         </Link>
         .

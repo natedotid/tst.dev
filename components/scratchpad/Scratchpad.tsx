@@ -58,7 +58,7 @@ function OpenTool({
         href={`/${route}/${query}`}
         // Not called when the link opens in a new tab: that tab couldn't take the text.
         onNavigate={() => carryText(route, field, text.trim())}
-        className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent"
+        className="inline-link"
       >
         Open the {toolName}
       </Link>
@@ -324,7 +324,7 @@ export function Scratchpad() {
     <div className="w-full">
       <div
         className={cn(
-          "overflow-hidden rounded-lg border bg-surface transition-colors focus-within:border-accent/60",
+          "overflow-hidden rounded-lg border bg-surface transition-colors focus-within:border-focus",
           detection && detection.kind !== "text" ? "border-accent/40" : "border-border",
         )}
       >

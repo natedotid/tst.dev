@@ -64,7 +64,7 @@ export function UrlTool() {
               aria-pressed={mode === m.id}
               className={cn(
                 "h-8 px-3 text-[13px] font-medium transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                 mode === m.id ? "bg-elevated text-foreground" : "bg-transparent text-muted hover:text-foreground",
               )}
             >
@@ -83,7 +83,7 @@ export function UrlTool() {
                 aria-pressed={scope === s.id}
                 className={cn(
                   "h-8 px-3 text-[13px] font-medium transition-colors",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                   scope === s.id ? "bg-elevated text-foreground" : "bg-transparent text-muted hover:text-foreground",
                 )}
               >
@@ -96,7 +96,7 @@ export function UrlTool() {
         <button
           type="button"
           onClick={() => setInput("")}
-          className="ml-auto h-8 rounded-md border border-transparent px-3 text-[13px] font-medium text-muted transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="ml-auto h-8 rounded-md border border-transparent px-3 text-[13px] font-medium text-muted transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           Clear
         </button>
@@ -108,7 +108,7 @@ export function UrlTool() {
         placeholder="https://example.com/path?query=value#hash"
         spellCheck={false}
         aria-label={mode === "inspect" ? "URL input" : `${mode} input`}
-        className="h-9 w-full rounded-md border border-border bg-surface px-3 font-mono text-sm text-foreground outline-none transition-colors placeholder:text-faint focus:border-accent/40"
+        className="h-9 w-full rounded-md border border-border bg-surface px-3 font-mono text-sm text-foreground outline-none transition-colors placeholder:text-faint focus:border-focus"
       />
 
       {mode === "inspect" && <InspectView input={trimmed} />}

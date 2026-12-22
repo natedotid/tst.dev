@@ -22,7 +22,7 @@ export default function StatusRedirect() {
       <h1 className="mt-3 text-2xl font-semibold">HTTP Status Codes</h1>
       <p className="mt-2 text-sm text-muted">
         It now lives in the Reference section.{" "}
-        <Link href="/reference/status/" className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent">
+        <Link href="/reference/status/" className="inline-link">
           Continue to /reference/status/
         </Link>
         .

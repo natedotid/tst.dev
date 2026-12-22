@@ -39,7 +39,7 @@ function HighlightedText({ text, matches }: { text: string; matches: MatchInfo[]
     <div className="max-h-72 overflow-auto rounded-md border border-border-subtle bg-background/60 p-3 font-mono text-[13px] leading-relaxed whitespace-pre-wrap break-all">
       {segments.map((seg, i) =>
         seg.match ? (
-          <span key={i} className="rounded-[2px] bg-warning/25 text-foreground">
+          <span key={i} className="rounded-[2px] bg-mark text-foreground">
             {seg.text}
           </span>
         ) : (
@@ -199,7 +199,7 @@ export function RegexTool() {
       <div className="flex flex-wrap items-center gap-2">
         <div
           className={cn(
-            "flex min-w-0 flex-1 items-center gap-2 rounded-md border bg-surface px-3 transition-colors focus-within:border-accent/40",
+            "flex min-w-0 flex-1 items-center gap-2 rounded-md border bg-surface px-3 transition-colors focus-within:border-focus",
             result.error ? "border-danger/40" : "border-border",
           )}
         >
@@ -213,7 +213,7 @@ export function RegexTool() {
             className="h-9 min-w-0 flex-1 bg-transparent font-mono text-sm text-foreground outline-none placeholder:text-faint"
           />
           <span className="select-none font-mono text-muted">/</span>
-          <span className="select-none font-mono text-[13px] text-accent">{flagString}</span>
+          <span className="select-none font-mono text-[13px] text-link">{flagString}</span>
         </div>
         <div className="flex items-center gap-1.5">
           {FLAG_OPTIONS.map((f) => (
@@ -225,9 +225,9 @@ export function RegexTool() {
               aria-pressed={flags[f.id]}
               className={cn(
                 "h-8 w-8 rounded-md border font-mono text-[13px] transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                 flags[f.id]
-                  ? "border-accent/40 bg-accent/15 text-accent"
+                  ? "border-accent/40 bg-accent-soft text-link"
                   : "border-border bg-elevated text-muted hover:text-foreground",
               )}
             >

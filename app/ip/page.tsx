@@ -19,7 +19,7 @@ export default function IpRemoved() {
       <h1 className="mt-3 text-2xl font-semibold">IP &amp; Subnet</h1>
       <p className="mt-2 text-sm text-muted">
         The IP &amp; Subnet tool has been retired. The remaining tools are on the home page.{" "}
-        <Link href="/" className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent">
+        <Link href="/" className="inline-link">
           Back to home
         </Link>
         .

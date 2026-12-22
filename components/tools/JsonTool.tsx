@@ -140,7 +140,7 @@ export function JsonTool() {
               aria-pressed={mode === m.id}
               className={cn(
                 "h-8 px-3 text-[13px] font-medium transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                 mode === m.id ? "bg-elevated text-foreground" : "bg-transparent text-muted hover:text-foreground",
               )}
             >
