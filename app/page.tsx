@@ -14,10 +14,10 @@ export default function Home() {
   const homeTools = SITE_TOOLS.slice(0, TOOLS.length);
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-      <h1 className="font-mono text-xl font-semibold">Paste something to see what it is</h1>
+      <h1 className="font-mono text-xl font-semibold">Paste a JWT, a timestamp or some JSON</h1>
       <p className="mt-2 mb-5 max-w-2xl text-[15px] leading-relaxed text-muted">
-        It recognizes JWTs, JSON, timestamps, cron, URLs, email headers, domains, Base64, Base32 and hex. The
-        check runs in your browser.
+        You’ll get a readable version and a link to the right tool. Cron, URLs, email headers, domains, Base64,
+        Base32 and hex work too. Everything on this page runs in your browser.
       </p>
 
       <Scratchpad />
