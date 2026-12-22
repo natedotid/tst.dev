@@ -23,6 +23,11 @@ export interface SideBySide {
   right: SideLine[];
   addedLines: number;
   removedLines: number;
+  /**
+   * True when a comparison was cut short to keep the page responsive: some
+   * changed lines are marked whole, or lines are paired by position only.
+   */
+  simplified: boolean;
 }
 
 /**
@@ -44,16 +49,45 @@ export function normalizeJson(text: string): string | null {
   }
 }
 
-function wordsToSegments(
-  a: string,
-  b: string,
-  side: "left" | "right",
-): Segment[] {
-  const changes = diffWords(a, b);
-  return changes.map((c) => {
-    const isEdit = side === "left" ? c.removed : c.added;
-    return { text: c.value, changed: isEdit };
-  });
+/** Time limits, because the comparison runs on the page's own thread. */
+const LINE_DIFF_MS = 600;
+const WORD_DIFF_MS = 400;
+/** Beyond this, word highlighting is too slow to be worth it. */
+const MAX_WORD_DIFF_LENGTH = 5_000;
+
+/**
+ * Word-level segments for a changed pair of lines, or null when the lines are
+ * too long or the time is up.
+ */
+function wordSegments(a: string, b: string, timeout: number): { left: Segment[]; right: Segment[] } | null {
+  if (timeout <= 0 || a.length > MAX_WORD_DIFF_LENGTH || b.length > MAX_WORD_DIFF_LENGTH) return null;
+  const changes = diffWords(a, b, { timeout });
+  if (!changes) return null;
+  const left = changes.filter((c) => !c.added).map((c) => ({ text: c.value, changed: c.removed }));
+  const right = changes.filter((c) => !c.removed).map((c) => ({ text: c.value, changed: c.added }));
+  return { left, right };
+}
+
+type LineChange = { value: string; added: boolean; removed: boolean };
+
+/**
+ * The line diff to use when the real one takes too long: everything between
+ * the common start and the common end counts as replaced.
+ */
+function coarseLineDiff(a: string, b: string): LineChange[] {
+  const split = (s: string) => s.match(/[^\n]*\n|[^\n]+/g) ?? [];
+  const x = split(a);
+  const y = split(b);
+  let start = 0;
+  while (start < x.length && start < y.length && x[start] === y[start]) start++;
+  let end = 0;
+  while (end < x.length - start && end < y.length - start && x[x.length - 1 - end] === y[y.length - 1 - end]) end++;
+  return [
+    { value: x.slice(0, start).join(""), added: false, removed: false },
+    { value: x.slice(start, x.length - end).join(""), added: false, removed: true },
+    { value: y.slice(start, y.length - end).join(""), added: true, removed: false },
+    { value: x.slice(x.length - end).join(""), added: false, removed: false },
+  ].filter((c) => c.value !== "");
 }
 
 function valueToLines(value: string): string[] {
@@ -77,7 +111,10 @@ export function computeSideBySide(a: string, b: string): SideBySide {
   let leftLine = 1;
   let rightLine = 1;
 
-  const changes = diffLines(a, b);
+  const exact = diffLines(a, b, { timeout: LINE_DIFF_MS });
+  const changes: LineChange[] = exact ?? coarseLineDiff(a, b);
+  let simplified = exact === undefined;
+  const wordDeadline = Date.now() + WORD_DIFF_MS;
   let i = 0;
   while (i < changes.length) {
     const change = changes[i];
@@ -109,8 +146,20 @@ export function computeSideBySide(a: string, b: string): SideBySide {
       const rl = p < removed.length ? removed[p] : undefined;
       const al = p < added.length ? added[p] : undefined;
       if (rl !== undefined && al !== undefined) {
-        left.push({ type: "removed", lineNo: leftLine, raw: rl, segments: wordsToSegments(rl, al, "left") });
-        right.push({ type: "added", lineNo: rightLine, raw: al, segments: wordsToSegments(rl, al, "right") });
+        const words = wordSegments(rl, al, wordDeadline - Date.now());
+        if (!words) simplified = true;
+        left.push({
+          type: "removed",
+          lineNo: leftLine,
+          raw: rl,
+          segments: words?.left ?? [{ text: rl, changed: true }],
+        });
+        right.push({
+          type: "added",
+          lineNo: rightLine,
+          raw: al,
+          segments: words?.right ?? [{ text: al, changed: true }],
+        });
         leftLine++;
         rightLine++;
         removedLines++;
@@ -129,5 +178,5 @@ export function computeSideBySide(a: string, b: string): SideBySide {
     }
   }
 
-  return { left, right, addedLines, removedLines };
+  return { left, right, addedLines, removedLines, simplified };
 }

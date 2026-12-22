@@ -61,10 +61,35 @@ interface MatchState {
   workerError: boolean;
 }
 
+type WorkerMessage = { ready: true } | { id: number; result: RegexResult };
+
+/** A worker, plus a promise that settles once its script has loaded. */
+interface Matcher {
+  worker: Worker;
+  ready: Promise<void>;
+}
+
+function startMatcher(): Matcher {
+  const worker = new Worker(new URL("./regex.worker.ts", import.meta.url));
+  const ready = new Promise<void>((resolve, reject) => {
+    const onMessage = (e: MessageEvent<WorkerMessage>) => {
+      if (!("ready" in e.data)) return;
+      worker.removeEventListener("message", onMessage);
+      resolve();
+    };
+    worker.addEventListener("message", onMessage);
+    worker.addEventListener("error", () => reject(new Error("the matcher failed to load")), { once: true });
+  });
+  // Handled where it's awaited; this avoids an unhandled rejection in between.
+  ready.catch(() => {});
+  return { worker, ready };
+}
+
 /**
  * Run matching in a Web Worker. A run that exceeds TIMEOUT_MS is killed
  * (the worker is terminated and recreated on the next input), so
- * catastrophic backtracking can't freeze the page.
+ * catastrophic backtracking can't freeze the page. The limit starts once the
+ * worker has loaded, so a slow connection isn't mistaken for a slow pattern.
  */
 function useRegexMatches(pattern: string, flags: string, text: string) {
   const key = `${pattern}\u0000${flags}\u0000${text}`;
@@ -74,63 +99,69 @@ function useRegexMatches(pattern: string, flags: string, text: string) {
     timedOut: false,
     workerError: false,
   });
-  const workerRef = useRef<Worker | null>(null);
+  const matcherRef = useRef<Matcher | null>(null);
   const idRef = useRef(0);
 
   // Terminate the worker when the tool unmounts.
   useEffect(() => {
     return () => {
-      workerRef.current?.terminate();
-      workerRef.current = null;
+      matcherRef.current?.worker.terminate();
+      matcherRef.current = null;
     };
   }, []);
 
   useEffect(() => {
     if (!pattern || !text) return;
     const id = ++idRef.current;
+    let cancelled = false;
     let killer: ReturnType<typeof setTimeout> | undefined;
-    let done = false;
-    let started: Worker | null = null;
+    let running: Matcher | null = null;
+    let onMessage: ((e: MessageEvent<WorkerMessage>) => void) | null = null;
 
-    const debounce = setTimeout(() => {
-      let w = workerRef.current;
-      if (!w) {
-        w = new Worker(new URL("./regex.worker.ts", import.meta.url));
-        workerRef.current = w;
+    const finish = () => {
+      clearTimeout(killer);
+      if (running && onMessage) running.worker.removeEventListener("message", onMessage);
+      running = null;
+    };
+    const discard = (matcher: Matcher) => {
+      matcher.worker.terminate();
+      if (matcherRef.current === matcher) matcherRef.current = null;
+    };
+
+    const debounce = setTimeout(async () => {
+      const matcher = (matcherRef.current ??= startMatcher());
+      try {
+        await matcher.ready;
+      } catch {
+        discard(matcher);
+        if (!cancelled) setState({ key, result: EMPTY_RESULT, timedOut: false, workerError: true });
+        return;
       }
-      const worker = w;
-      started = worker;
-      worker.onmessage = (e: MessageEvent<{ id: number; result: RegexResult }>) => {
-        if (e.data.id !== id) return;
-        done = true;
-        clearTimeout(killer);
+      if (cancelled) return;
+      running = matcher;
+      onMessage = (e) => {
+        if (!("id" in e.data) || e.data.id !== id) return;
+        finish();
         setState({ key, result: e.data.result, timedOut: false, workerError: false });
       };
-      worker.onerror = () => {
-        done = true;
-        clearTimeout(killer);
-        worker.terminate();
-        if (workerRef.current === worker) workerRef.current = null;
-        setState({ key, result: EMPTY_RESULT, timedOut: false, workerError: true });
-      };
+      matcher.worker.addEventListener("message", onMessage);
       killer = setTimeout(() => {
-        done = true;
-        worker.terminate();
-        if (workerRef.current === worker) workerRef.current = null;
+        finish();
+        discard(matcher);
         setState({ key, result: EMPTY_RESULT, timedOut: true, workerError: false });
       }, TIMEOUT_MS);
-      worker.postMessage({ id, pattern, flags, text });
+      matcher.worker.postMessage({ id, pattern, flags, text });
     }, DEBOUNCE_MS);
 
     return () => {
+      cancelled = true;
       clearTimeout(debounce);
-      clearTimeout(killer);
       // A run still in progress would block the next request in the same
-      // worker, so kill it; the next input starts a fresh worker.
-      if (started && !done) {
-        started.terminate();
-        if (workerRef.current === started) workerRef.current = null;
-      }
+      // worker, so kill it; the next input starts a fresh one. A worker that
+      // is only loading is kept.
+      const matcher = running;
+      finish();
+      if (matcher) discard(matcher);
     };
   }, [key, pattern, flags, text]);
 
@@ -226,7 +257,7 @@ export function RegexTool() {
           the test string.
         </ErrorBanner>
       )}
-      {workerError && <ErrorBanner>The matcher couldn’t start in this browser.</ErrorBanner>}
+      {workerError && <ErrorBanner>The matcher couldn’t load. Check your connection, then edit the pattern to try again.</ErrorBanner>}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel

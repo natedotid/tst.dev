@@ -8,9 +8,12 @@ import { useRememberedField } from "@/lib/remember";
 import { cn } from "@/lib/utils";
 import { computeSideBySide, normalizeJson, type SideLine } from "@/lib/diff";
 
+/** Every line is two DOM rows, so a very long result would stall the page. */
+const MAX_RENDERED_LINES = 5_000;
+
 function DiffRow({ line, side }: { line: SideLine; side: "left" | "right" }) {
   if (line.type === "gap") {
-    return <div className="h-[21px] border-t border-dashed border-border-subtle/60" aria-hidden />;
+    return <div className="min-h-[21px] bg-background/60" aria-hidden />;
   }
   const lineBg =
     line.type === "removed"
@@ -20,7 +23,7 @@ function DiffRow({ line, side }: { line: SideLine; side: "left" | "right" }) {
         : "";
   const segBg = side === "left" ? "bg-danger/30" : "bg-success/30";
   return (
-    <div className={cn("flex gap-2 px-2", lineBg)}>
+    <div className={cn("flex h-full gap-2 px-2", lineBg)}>
       <span className="w-10 shrink-0 select-none text-right font-mono text-xs leading-[21px] text-faint">{line.lineNo}</span>
       <span className="whitespace-pre-wrap break-all font-mono text-[13px] leading-[21px]">
         {line.segments.map((seg, i) =>
@@ -59,11 +62,8 @@ export function DiffTool() {
     ? compareLeft === compareRight
     : hasInput && original === modified;
 
-  // Rendering 50k+ DOM rows would freeze the tab; cap the display and say so.
-  const MAX_RENDERED_LINES = 50_000;
   const truncated = result.left.length > MAX_RENDERED_LINES;
-  const rows = truncated ? result.left.slice(0, MAX_RENDERED_LINES) : result.left;
-  const rightRows = truncated ? result.right.slice(0, MAX_RENDERED_LINES) : result.right;
+  const rows = result.left.slice(0, MAX_RENDERED_LINES);
 
   return (
     <div className="space-y-4">
@@ -160,17 +160,22 @@ export function DiffTool() {
                 Formatting normalized before comparing; only structural differences are shown.
               </p>
             )}
-            <div className="grid max-h-[520px] grid-cols-2 overflow-auto">
-              <div className="border-r border-border-subtle">
-                {rows.map((line, i) => (
-                  <DiffRow key={i} line={line} side="left" />
-                ))}
-              </div>
-              <div>
-                {rightRows.map((line, i) => (
-                  <DiffRow key={i} line={line} side="right" />
-                ))}
-              </div>
+            {result.simplified && (
+              <p className="border-b border-border-subtle px-3 py-1.5 text-[13px] text-warning">
+                These texts are too long or too different for a full comparison, so some changes are marked as whole
+                lines.{bothJson && !jsonMode && " Compare as JSON may work better here."}
+              </p>
+            )}
+            {/* One grid row per line pair, so a wrapped line keeps both sides level. */}
+            <div className="max-h-[520px] overflow-auto">
+              {rows.map((line, i) => (
+                <div key={i} className="grid grid-cols-2">
+                  <DiffRow line={line} side="left" />
+                  <div className="border-l border-border-subtle">
+                    <DiffRow line={result.right[i]} side="right" />
+                  </div>
+                </div>
+              ))}
             </div>
             {truncated && (
               <p className="border-t border-border-subtle px-3 py-2 text-[13px] text-faint">

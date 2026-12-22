@@ -155,3 +155,40 @@ describe("JSON mode (canonicalized computeSideBySide)", () => {
     expect(canonical.addedLines + canonical.removedLines).toBeGreaterThan(0);
   });
 });
+
+describe("computeSideBySide on large input", () => {
+  // Generous limits: slow machines run these too. Without the time limits
+  // each of these takes from several seconds to more than a minute.
+  const LIMIT_MS = 5_000;
+  const timed = (a: string, b: string) => {
+    const start = Date.now();
+    const result = computeSideBySide(a, b);
+    return { result, ms: Date.now() - start };
+  };
+
+  it("gives up on word highlighting for very long lines", () => {
+    const doc = (step: number) =>
+      JSON.stringify(Array.from({ length: 3000 }, (_, i) => ({ id: i * step, name: `n${i * step}` })));
+    const { result, ms } = timed(doc(1), doc(3));
+    expect(ms).toBeLessThan(LIMIT_MS);
+    expect(result.simplified).toBe(true);
+    expect(result.left).toHaveLength(1);
+    expect(result.left[0].segments).toEqual([{ text: doc(1), changed: true }]);
+  });
+
+  it("falls back to replacing the middle when the line diff takes too long", () => {
+    const doc = (tag: string) =>
+      ["first", ...Array.from({ length: 20_000 }, (_, i) => `${tag}${i}`), "last"].join("\n");
+    const { result, ms } = timed(doc("a"), doc("b"));
+    expect(ms).toBeLessThan(LIMIT_MS);
+    expect(result.simplified).toBe(true);
+    expect(result.left).toHaveLength(20_002);
+    expect(result.left[0].type).toBe("same");
+    expect(result.left.at(-1)?.type).toBe("same");
+    expect([result.addedLines, result.removedLines]).toEqual([20_000, 20_000]);
+  });
+
+  it("doesn't mark ordinary comparisons as simplified", () => {
+    expect(computeSideBySide("a b c", "a x c").simplified).toBe(false);
+  });
+});

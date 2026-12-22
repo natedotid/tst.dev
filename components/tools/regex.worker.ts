@@ -21,3 +21,6 @@ ctx.addEventListener("message", (e) => {
   const { id, pattern, flags, text } = e.data;
   ctx.postMessage({ id, result: computeMatches(pattern, flags, text) });
 });
+
+// Tell the page the script has loaded: its time limit covers matching only.
+ctx.postMessage({ ready: true });
