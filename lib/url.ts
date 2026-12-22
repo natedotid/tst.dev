@@ -14,6 +14,8 @@ export interface UrlParam {
 
 export interface UrlParts {
   protocol: string; // e.g. "https:"
+  username: string; // decoded, or ""
+  password: string; // decoded, or ""
   hostname: string;
   port: string; // "" when the scheme default
   host: string; // hostname, or hostname:port
@@ -68,6 +70,8 @@ export function parseUrl(raw: string): ParseUrlResult {
 
   return {
     protocol: resolved.protocol,
+    username: decodeSegment(resolved.username) ?? resolved.username,
+    password: decodeSegment(resolved.password) ?? resolved.password,
     hostname: resolved.hostname,
     port: resolved.port,
     host: resolved.host,
@@ -91,8 +95,18 @@ function decodeSegment(segment: string): string | null {
  * normalized values (encoding is then a single encode, never a double one).
  */
 function decodedParts(u: URL):
-  | { path: string[]; query: UrlParam[]; hash: string }
+  | { userinfo: string[]; path: string[]; query: UrlParam[]; hash: string }
   | { error: string } {
+  // [] when absent, [user], or [user, password].
+  const userinfo: string[] = [];
+  if (u.username || u.password) {
+    for (const part of u.password ? [u.username, u.password] : [u.username]) {
+      const decoded = decodeSegment(part);
+      if (decoded === null) return { error: "Invalid percent-encoding in the username or password." };
+      userinfo.push(decoded);
+    }
+  }
+
   const path: string[] = [];
   for (const segment of u.pathname.split("/")) {
     const decoded = decodeSegment(segment);
@@ -117,10 +131,12 @@ function decodedParts(u: URL):
   const hash = decodeSegment(u.hash.slice(1));
   if (hash === null) return { error: "Invalid percent-encoding in the fragment." };
 
-  return { path, query, hash };
+  return { userinfo, path, query, hash };
 }
 
-function serialize(u: URL, path: string[], query: UrlParam[], hash: string, encode: boolean): string {
+type DecodedParts = Exclude<ReturnType<typeof decodedParts>, { error: string }>;
+
+function serialize(u: URL, { userinfo, path, query, hash }: DecodedParts, encode: boolean): string {
   const enc = (s: string) => (encode ? encodeURIComponent(s) : s);
   // path[0] is always "" (pathname starts with "/"), so the join reproduces
   // the leading slash without adding one.
@@ -129,7 +145,8 @@ function serialize(u: URL, path: string[], query: UrlParam[], hash: string, enco
     ? "?" + query.map((p) => `${enc(p.key)}=${enc(p.value)}`).join("&")
     : "";
   const hashStr = u.hash ? "#" + enc(hash) : "";
-  return `${u.protocol}//${u.host}${pathStr}${queryStr}${hashStr}`;
+  const userStr = userinfo.length ? `${userinfo.map(enc).join(":")}@` : "";
+  return `${u.protocol}//${userStr}${u.host}${pathStr}${queryStr}${hashStr}`;
 }
 
 /** Percent-encode a URL, part by part. Input is normalized first, so already-encoded URLs are not double-encoded. */
@@ -138,7 +155,7 @@ export function encodeUrl(raw: string): TransformResult {
   if ("error" in resolved) return resolved;
   const parts = decodedParts(resolved);
   if ("error" in parts) return parts;
-  return serialize(resolved, parts.path, parts.query, parts.hash, true);
+  return serialize(resolved, parts, true);
 }
 
 /** Decode percent-encoding in a URL, part by part. */
@@ -147,7 +164,7 @@ export function decodeUrl(raw: string): TransformResult {
   if ("error" in resolved) return resolved;
   const parts = decodedParts(resolved);
   if ("error" in parts) return parts;
-  return serialize(resolved, parts.path, parts.query, parts.hash, false);
+  return serialize(resolved, parts, false);
 }
 
 /** Encode a bare query string, preserving `&` and `=` as separators. */

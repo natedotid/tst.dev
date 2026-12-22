@@ -134,6 +134,8 @@ function InspectView({ input }: { input: string }) {
     <div className="grid gap-4 lg:grid-cols-2">
       <Panel title="Parts">
         <Field label="protocol">{parsed.protocol.replace(/:$/, "")}</Field>
+        {parsed.username && <Field label="username">{parsed.username}</Field>}
+        {parsed.password && <Field label="password">{parsed.password}</Field>}
         <Field label="host">{parsed.host}</Field>
         {parsed.port && <Field label="port">{parsed.port}</Field>}
         <Field label="path">{parsed.pathname}</Field>

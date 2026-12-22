@@ -81,6 +81,16 @@ function Summary({ summary }: { summary: EmailSummary }) {
           <AuthRow label="DKIM" verdict="absent" detail={auth.dkimSignatureOnly ? "signature present, no verdict recorded" : undefined} />
         )}
         <AuthRow label="DMARC" verdict={auth.dmarc} />
+        <p className="mt-2 text-[13px] leading-relaxed text-muted">
+          {auth.server ? (
+            <>
+              Recorded by <span className="font-mono text-foreground/90">{auth.server}</span>. Only trust this if
+              that’s your own mail provider: senders can add headers like these too.
+            </>
+          ) : (
+            "The headers don’t name the server that recorded this. Senders can add headers like these too."
+          )}
+        </p>
       </Panel>
 
       {(from || to || subject || fromDomain) && (
@@ -139,7 +149,7 @@ function Summary({ summary }: { summary: EmailSummary }) {
 
       <Panel title="Flags">
         {flags.length === 0 ? (
-          <p className="text-[13px] text-muted">No issues found. All recorded checks passed.</p>
+          <p className="text-[13px] text-muted">SPF, DKIM and DMARC all passed, and no delay was over a minute.</p>
         ) : (
           <ul className="space-y-1.5">
             {flags.map((f, i) => (

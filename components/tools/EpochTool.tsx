@@ -3,18 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Badge, Button, CopyButton, ErrorBanner, Field, Panel } from "@/components/ui";
+import { parseTime } from "@/lib/epoch";
 import { useRememberedField } from "@/lib/remember";
 import { formatLocal, formatUtc, relativeTime } from "@/lib/utils";
-
-/** Parse a user-supplied timestamp: 10/13-digit epoch or any ISO/parseable string. */
-function parseInput(raw: string): Date | null {
-  const t = raw.trim();
-  if (!t) return null;
-  if (/^\d{10}$/.test(t)) return new Date(Number(t) * 1000);
-  if (/^\d{13}$/.test(t)) return new Date(Number(t));
-  const d = new Date(t);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
 
 export function EpochTool() {
   // The live clock must not render during static prerender: Date.now() at
@@ -32,9 +23,9 @@ export function EpochTool() {
 
   const nowDate = now !== null ? new Date(now) : null;
   const trimmed = input.trim();
-  const parsed = useMemo(() => (trimmed ? parseInput(trimmed) : null), [trimmed]);
+  const parsed = useMemo(() => parseTime(trimmed), [trimmed]);
   const invalid = trimmed !== "" && parsed === null;
-  const shown = parsed ?? nowDate;
+  const shown = parsed?.date ?? nowDate;
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -69,11 +60,12 @@ export function EpochTool() {
 
             {invalid ? (
               <ErrorBanner>
-                Can’t parse “{trimmed}”. Use epoch seconds (10 digits), epoch milliseconds (13 digits), or an ISO
-                date string.
+                Can’t read “{trimmed}”. Use a Unix timestamp in seconds, milliseconds, microseconds or
+                nanoseconds, or a date like 2024-01-01T00:00:00Z.
               </ErrorBanner>
             ) : (
               <div>
+                {parsed?.unit && <Field label="read as" mono={false}>{parsed.unit}</Field>}
                 <Field label="epoch · seconds">
                   {shown ? Math.floor(shown.getTime() / 1000) : "—"}
                 </Field>
@@ -89,7 +81,7 @@ export function EpochTool() {
 
             <div className="flex items-center justify-between">
               <CopyButton
-                text={parsed ? parsed.toISOString() : ""}
+                text={parsed ? parsed.date.toISOString() : ""}
                 label="Copy ISO"
                 variant="secondary"
                 size="md"

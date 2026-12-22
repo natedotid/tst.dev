@@ -7,7 +7,7 @@ import cronstrue from "cronstrue";
 import { stringify } from "yaml";
 import { detect, type Detection } from "@/lib/detectors";
 import { passwordHint } from "@/lib/entropy";
-import { nextRuns, parseCron, toCronstrueExpression } from "@/lib/cron";
+import { cronstrueOptions, nextRuns, parseCron, toCronstrueExpression } from "@/lib/cron";
 import { stringifyExact } from "@/lib/json-text";
 import { cn, formatLocal, formatUtc, relativeTime } from "@/lib/utils";
 import { Badge, CodePreview, CopyButton, NetworkBadge, RememberToggle, RouteBadge } from "@/components/ui";
@@ -140,10 +140,8 @@ function CronPreview({ d }: { d: Extract<Detection, { kind: "cron" }> }) {
   const sentence = useMemo(() => {
     const parsed = parseCron(d.expression);
     try {
-      return cronstrue.toString(
-        toCronstrueExpression(d.expression, parsed.ok ? parsed.fields.sixFieldFormat : null),
-        { use24HourTimeFormat: true },
-      );
+      const format = (parsed.ok ? parsed.fields.sixFieldFormat : parsed.sixFieldFormat) ?? null;
+      return cronstrue.toString(toCronstrueExpression(d.expression, format), cronstrueOptions(format));
     } catch {
       return null;
     }

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import cronstrue from "cronstrue";
 import { Badge, Button, CopyButton, ErrorBanner, Panel } from "@/components/ui";
-import { parseCron, nextRuns, toCronstrueExpression, type CronFormat } from "@/lib/cron";
+import { cronstrueOptions, parseCron, nextRuns, toCronstrueExpression, type CronFormat } from "@/lib/cron";
 import { useRememberedField } from "@/lib/remember";
 import { cn, formatLocal, formatUtc } from "@/lib/utils";
 
@@ -23,17 +23,15 @@ export function CronTool() {
 
   const parsed = useMemo(() => parseCron(expression, format), [expression, format]);
   const describable = parsed.ok || parsed.unsupported === true;
+  const sixField = (parsed.ok ? parsed.fields.sixFieldFormat : parsed.sixFieldFormat) ?? null;
   const sentence = useMemo(() => {
     if (!describable) return null;
     try {
-      return cronstrue.toString(
-        toCronstrueExpression(expression, parsed.ok ? parsed.fields.sixFieldFormat : null),
-        { use24HourTimeFormat: true },
-      );
+      return cronstrue.toString(toCronstrueExpression(expression, sixField), cronstrueOptions(sixField));
     } catch {
       return null;
     }
-  }, [expression, describable, parsed]);
+  }, [expression, describable, sixField]);
   // Next runs depend on "now", which must not be evaluated during static
   // prerender: build-time run times would mismatch the client's first render
   // (hydration error). Roll in a callback scheduled after mount instead;
@@ -47,6 +45,15 @@ export function CronTool() {
   }, [expression, parsed.ok, format]);
 
   const isSixField = expression.trim().split(/\s+/).length === 6;
+
+  // Weekday numbers mean different days in different schedulers.
+  const weekday = expression.trim().split(/\s+/)[sixField === "year" ? 4 : 5] ?? "";
+  const formatNote =
+    sixField === "year"
+      ? "AWS counts weekdays from 1 (Sunday) to 7 (Saturday). EventBridge rules run in UTC, so read the times below as UTC unless your schedule sets a time zone."
+      : sixField === "seconds" && /\d/.test(weekday.replace(/\/\d+/g, ""))
+        ? "Weekday numbers are read as 0 or 7 for Sunday, as in Spring. Quartz counts from 1 (Sunday), so use names like MON there."
+        : null;
 
   const hasInput = expression.trim() !== "";
 
@@ -148,6 +155,7 @@ export function CronTool() {
               ))}
             </div>
 
+            {formatNote && <p className="mt-3 text-[13px] leading-relaxed text-muted">{formatNote}</p>}
             {parsed.fields.domRestricted && parsed.fields.dowRestricted && (
               <p className="mt-3 text-[13px] leading-relaxed text-faint">
                 Day-of-month and day-of-week are both restricted, so the job runs when <em>either</em> matches

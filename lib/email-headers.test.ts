@@ -60,6 +60,10 @@ describe("unfoldHeaders", () => {
     expect(hs.map((h) => h.value)).toEqual(["1", "2", "3"]);
   });
 
+  it("skips blank lines before the first header", () => {
+    expect(unfoldHeaders("\n  \nFrom: a@b.com\nSubject: x\n")).toHaveLength(2);
+  });
+
   it("stops at a non-continuation line without a colon", () => {
     const hs = unfoldHeaders("A: 1\ngarbage line without colon\nB: 2\n");
     expect(hs.map((h) => h.name)).toEqual(["A"]);
@@ -127,7 +131,8 @@ describe("parseReceivedChain", () => {
 describe("parseAuthenticationResults", () => {
   it("parses the pass fixture (spf/dkim/dmarc + evaluating server)", () => {
     const auth = parseAuthenticationResults(unfoldHeaders(FIXTURE));
-    expect(auth.evaluatingServers).toEqual(["mx.example.com"]);
+    expect(auth.server).toBe("mx.example.com");
+    expect(auth.ignored).toBe(0);
     expect(auth.spf).toEqual({
       result: "pass",
       domain: "sender.example.com",
@@ -137,7 +142,6 @@ describe("parseAuthenticationResults", () => {
     expect(auth.dkim).toEqual([{ result: "pass", selector: "selector1", domain: "sender.example.com" }]);
     expect(auth.dmarc).toEqual({ result: "pass", domain: "sender.example.com" });
     expect(auth.dkimSignaturePresent).toBe(true);
-    expect(auth.raw).toHaveLength(1);
   });
 
   it("collects multiple dkim results", () => {
@@ -154,7 +158,54 @@ describe("parseAuthenticationResults", () => {
     expect(auth.spf).toBeUndefined();
     expect(auth.dkim).toEqual([]);
     expect(auth.dkimSignaturePresent).toBe(false);
-    expect(auth.evaluatingServers).toEqual([]);
+    expect(auth.server).toBeUndefined();
+  });
+
+  it("ignores results the sender could have added", () => {
+    const auth = parseAuthenticationResults(
+      unfoldHeaders(
+        [
+          "Authentication-Results: mx.real.example; spf=fail smtp.mailfrom=bank.example; dkim=none",
+          "Received: from evil.example by mx.real.example; Thu, 1 Oct 2026 09:00:00 +0000",
+          "Authentication-Results: mx.real.example; dkim=pass header.d=bank.example; dmarc=pass header.from=bank.example",
+          "Authentication-Results: other.example; spf=pass",
+        ].join("\n"),
+      ),
+    );
+    expect(auth.dkim.map((d) => d.result)).toEqual(["none"]);
+    expect(auth.dmarc).toBeUndefined();
+    expect(auth.spf?.result).toBe("fail");
+    expect(auth.ignored).toBe(2);
+  });
+
+  it("combines results one server split over several headers", () => {
+    const auth = parseAuthenticationResults(
+      unfoldHeaders(
+        "Authentication-Results: mx.example.com; spf=pass smtp.mailfrom=a.com\nAuthentication-Results: mx.example.com; dkim=pass header.d=a.com\n",
+      ),
+    );
+    expect(auth.spf?.result).toBe("pass");
+    expect(auth.dkim).toHaveLength(1);
+    expect(auth.ignored).toBe(0);
+  });
+
+  it("reads Gmail and Microsoft shapes", () => {
+    const gmail = parseAuthenticationResults(
+      unfoldHeaders(
+        "Authentication-Results: mx.google.com;\n dkim=pass header.i=@example.com header.s=s1 header.b=abc;\n spf=pass (google.com: domain of a@example.com; ip=1.2.3.4) smtp.mailfrom=a@example.com;\n dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=example.com\n",
+      ),
+    );
+    expect(gmail.server).toBe("mx.google.com");
+    expect(gmail.dkim).toEqual([{ result: "pass", selector: "s1", domain: "example.com" }]);
+    expect(gmail.spf).toMatchObject({ result: "pass", domain: "a@example.com" });
+    expect(gmail.dmarc).toEqual({ result: "pass", domain: "example.com" });
+    const outlook = parseAuthenticationResults(
+      unfoldHeaders(
+        "Authentication-Results: spf=pass (sender IP is 1.2.3.4) smtp.mailfrom=a.com; dkim=pass (signature was verified) header.d=a.com;dmarc=pass action=none header.from=a.com;compauth=pass reason=100\n",
+      ),
+    );
+    expect(outlook.server).toBeUndefined();
+    expect([outlook.spf?.result, outlook.dkim[0].result, outlook.dmarc?.result]).toEqual(["pass", "pass", "pass"]);
   });
 
   it("flags a DKIM-Signature header without any AR verdict", () => {
@@ -182,6 +233,14 @@ describe("summarizeEmail", () => {
     expect(s.fromDomain).toBe("sender.example.com");
     expect(s.totalMs).toBe(32000);
     expect(s.flags).toEqual([]);
+  });
+
+  it("never reports a clean bill for neutral, none or errors", () => {
+    const flagsFor = (results: string) =>
+      summarizeEmail(unfoldHeaders(`Authentication-Results: mx; ${results}\nFrom: a@b.com\n`)).flags;
+    expect(flagsFor("spf=neutral; dkim=pass; dmarc=none")).toHaveLength(2);
+    expect(flagsFor("spf=none; dkim=pass; dmarc=permerror")).toHaveLength(2);
+    expect(flagsFor("spf=pass; dkim=pass; dmarc=pass")).toEqual([]);
   });
 
   it("flags SPF softfail and a non-passing DKIM", () => {

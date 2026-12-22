@@ -64,6 +64,10 @@ describe("parseUrl", () => {
     expect(p.port).toBe("");
   });
 
+  it("shows a username and password, decoded", () => {
+    expect(parseUrl("https://user:p%40ss@example.com/")).toMatchObject({ username: "user", password: "p@ss" });
+  });
+
   it("rejects other schemes", () => {
     expect(parseUrl("mailto:dev@example.com")).toEqual({
       error: "Only http and https URLs are supported.",
@@ -100,6 +104,12 @@ describe("encodeUrl", () => {
     expect(encodeUrl("https://example.com/%zz")).toEqual({
       error: "Invalid percent-encoding in the path.",
     });
+  });
+
+  it("keeps the username and password when encoding and decoding", () => {
+    expect(encodeUrl("https://user:p%40ss@example.com/a b")).toBe("https://user:p%40ss@example.com/a%20b");
+    expect(decodeUrl("https://user:p%20w@example.com/")).toBe("https://user:p w@example.com/");
+    expect(encodeUrl("https://user@example.com/")).toBe("https://user@example.com/");
   });
 
   it("round-trips with decodeUrl", () => {

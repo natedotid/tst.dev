@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { nextRuns, parseCron, toCronstrueExpression } from "./cron";
+import cronstrue from "cronstrue";
+import { cronstrueOptions, nextRuns, parseCron, toCronstrueExpression } from "./cron";
 
 /** Local wall-clock components of a Date, for timezone-independent assertions. */
 function wall(d: Date) {
@@ -188,6 +189,38 @@ describe("6-field format detection", () => {
     expect(b.ok && b.fields.sixFieldFormat).toBe("year");
     const c = parseCron("0 10 * * ? 2027");
     expect(c.ok && c.fields.sixFieldFormat).toBe("year");
+  });
+
+  it("reads ? in the day-of-month position as year-last, even with a numeric weekday", () => {
+    const r = parseCron("0 12 ? * 2 *");
+    expect(r.ok && r.fields.sixFieldFormat).toBe("year");
+  });
+
+  it("counts AWS weekdays from 1 = Sunday", () => {
+    const days = (dow: string) => {
+      const r = parseCron(`0 12 ? * ${dow} *`);
+      return r.ok ? [...r.fields.daysOfWeek].sort() : r.error;
+    };
+    expect(days("1")).toEqual([0]);
+    expect(days("2")).toEqual([1]);
+    expect(days("2-6")).toEqual([1, 2, 3, 4, 5]);
+    expect(days("MON-FRI")).toEqual([1, 2, 3, 4, 5]);
+    expect(days("7")).toEqual([6]);
+    expect(parseCron("0 12 ? * 0 *", "year").ok).toBe(false);
+    // Unix cron is unchanged.
+    const unix = parseCron("0 12 * * 2");
+    expect(unix.ok && [...unix.fields.daysOfWeek]).toEqual([2]);
+  });
+
+  it("describes AWS weekdays with the same numbering", () => {
+    const say = (e: string) => {
+      const r = parseCron(e);
+      const f = (r.ok ? r.fields.sixFieldFormat : r.sixFieldFormat) ?? null;
+      return cronstrue.toString(toCronstrueExpression(e, f), cronstrueOptions(f));
+    };
+    expect(say("0 12 ? * 2 *")).toMatch(/only on Monday/);
+    expect(say("0 12 ? * 6L *")).toMatch(/last Friday/);
+    expect(say("0 12 * * 2")).toMatch(/only on Tuesday/);
   });
 
   it("honors an explicit format", () => {

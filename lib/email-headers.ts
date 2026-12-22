@@ -13,7 +13,8 @@ export interface Header {
 }
 
 /**
- * Unfold RFC 5322 headers. CRLF is normalized to LF first; a line starting
+ * Unfold RFC 5322 headers. Blank lines before the first header are skipped,
+ * so a loose paste still works. CRLF is normalized to LF first; a line starting
  * with whitespace is a continuation of the previous header (the CRLF is
  * dropped and the leading linear whitespace is kept, per §2.2.3). The
  * header section ends at the first blank line (the body follows) or the
@@ -24,6 +25,7 @@ export function unfoldHeaders(raw: string): Header[] {
   const headers: Header[] = [];
   let current: Header | null = null;
   for (const line of raw.replace(/\r\n/g, "\n").split("\n")) {
+    if (line.trim() === "" && headers.length === 0) continue; // before the first header
     if (line === "") break; // end of headers, body starts
     if (/^[ \t]/.test(line)) {
       if (current) current.value += line; // keep the leading whitespace
@@ -159,34 +161,77 @@ export interface AuthDkim {
 }
 
 export interface AuthParse {
-  evaluatingServers: string[];
+  /** The server that recorded the results, when it named itself. */
+  server?: string;
+  /**
+   * Authentication-Results headers that were left out because they can't be
+   * told apart from ones the sender wrote.
+   */
+  ignored: number;
   spf?: { result: string; domain?: string; hostname?: string; reason?: string };
   dkim: AuthDkim[];
   dmarc?: { result: string; domain?: string };
   /** A DKIM-Signature header exists even without an Authentication-Results verdict. */
   dkimSignaturePresent: boolean;
-  raw: string[];
+}
+
+/** The name before the first `;`, or undefined when the results start right away (Microsoft). */
+function authServer(value: string): string | undefined {
+  const first = value.split(";")[0].trim();
+  return first === "" || first.includes("=") ? undefined : first.split(/\s/)[0].toLowerCase();
 }
 
 /**
- * Parse Authentication-Results headers. The segment before the first `;`
- * is the evaluating server; the rest are `key=value` tokens (spf/dkim/
+ * The Authentication-Results headers written by the receiving server.
+ *
+ * Mail servers add headers at the top, and a sender can include any headers
+ * they like, so only the topmost one counts. Some servers split their
+ * results over several headers: those are used too, as long as they name the
+ * same server and sit in the same group, with no Received header in between.
+ */
+function trustedAuthResults(headers: Header[]): { values: string[]; ignored: number } {
+  const values: string[] = [];
+  let ignored = 0;
+  let closed = false;
+  for (const { name, value } of headers) {
+    const n = name.toLowerCase();
+    if (n === "received" && values.length > 0) closed = true;
+    if (n !== "authentication-results") continue;
+    if (values.length === 0 || (!closed && authServer(value) === authServer(values[0]))) values.push(value);
+    else ignored++;
+  }
+  return { values, ignored };
+}
+
+/** Remove (possibly nested) RFC 5322 comments: they may contain `;` and `=`. */
+function stripComments(value: string): string {
+  let depth = 0;
+  let out = "";
+  for (const c of value) {
+    if (c === "(") depth++;
+    else if (c === ")" && depth > 0) depth--;
+    else if (depth === 0) out += c;
+  }
+  return out;
+}
+
+/**
+ * Parse the receiving server's Authentication-Results. The segment before the
+ * first `;` names the server; the rest are `key=value` tokens (spf/dkim/
  * dmarc) with space-separated attributes (header.s=, header.d=, …).
  */
 export function parseAuthenticationResults(headers: Header[]): AuthParse {
-  const arValues = getHeaderValues(headers, "Authentication-Results");
+  const { values, ignored } = trustedAuthResults(headers);
   const out: AuthParse = {
-    evaluatingServers: [],
+    server: values.length > 0 ? authServer(values[0]) : undefined,
+    ignored,
     dkim: [],
     dkimSignaturePresent: getHeaderValues(headers, "DKIM-Signature").length > 0,
-    raw: arValues,
   };
 
-  for (const value of arValues) {
-    const parts = value.split(";").map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 1 && !parts[0].includes("=")) {
-      out.evaluatingServers.push(parts.shift()!);
-    }
+  for (const value of values) {
+    const parts = stripComments(value).split(";").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0 && !parts[0].includes("=")) parts.shift();
     for (const part of parts) {
       const eq = part.indexOf("=");
       if (eq === -1) continue;
@@ -205,11 +250,13 @@ export function parseAuthenticationResults(headers: Header[]): AuthParse {
           reason: attr["reason"],
         };
       } else if (key === "dkim") {
-        out.dkim.push({ result, selector: attr["header.s"], domain: attr["header.d"] });
+        // Gmail reports the signing identity (header.i=@example.com) instead of header.d.
+        const domain = attr["header.d"] ?? attr["header.i"]?.split("@").at(-1);
+        out.dkim.push({ result, selector: attr["header.s"], domain });
       } else if (key === "dmarc" && !out.dmarc) {
         out.dmarc = { result, domain: attr["header.from"] };
       }
-      // arc-* and other keys are ignored (kept in `raw`).
+      // arc-* and other keys are ignored.
     }
   }
   return out;
@@ -243,10 +290,12 @@ export interface EmailSummary {
     dmarc: AuthVerdict;
     /** True when a DKIM-Signature header exists without a verdict. */
     dkimSignatureOnly: boolean;
+    /** The server that recorded these results, when it named itself. */
+    server?: string;
   };
   hops: ReceivedHop[];
   totalMs: number | null;
-  /** Human-readable warnings, empty when everything is healthy. */
+  /** Human-readable warnings. Empty only when SPF, DKIM and DMARC all passed. */
   flags: string[];
 }
 
@@ -283,6 +332,8 @@ export function summarizeEmail(headers: Header[]): EmailSummary {
     flags.push(`SPF ${spf}: the SPF check itself errored`);
   else if (spf === "unknown")
     flags.push(`Unrecognized SPF result "${auth.spf?.result}" (outside the RFC 7208 outcome set)`);
+  else if (spf === "neutral") flags.push("SPF neutral: the domain doesn't say whether this server may send for it");
+  else if (spf === "none") flags.push("SPF none: the domain has no SPF record");
   else if (spf === "absent") flags.push("No SPF result in Authentication-Results");
 
   if (dkim.length === 0) {
@@ -300,8 +351,18 @@ export function summarizeEmail(headers: Header[]): EmailSummary {
 
   if (dmarc === "fail") flags.push("DMARC fail: authentication and/or alignment failed");
   else if (dmarc === "unknown")
-    flags.push(`Unrecognized DMARC result "${auth.dmarc?.result}" (outside the RFC 7489 outcome set)`);
+    flags.push(`Unrecognized DMARC result "${auth.dmarc?.result}" (outside the RFC 9989 outcome set)`);
+  else if (dmarc === "none") flags.push("DMARC none: the From domain has no DMARC record");
+  else if (dmarc === "permerror" || dmarc === "temperror")
+    flags.push(`DMARC ${dmarc}: the DMARC check itself errored`);
   else if (dmarc === "absent") flags.push("No DMARC result in Authentication-Results");
+  else if (dmarc !== "pass") flags.push(`DMARC ${dmarc}: not a pass`);
+
+  if (auth.ignored > 0) {
+    flags.push(
+      `Left out ${auth.ignored} more Authentication-Results header${auth.ignored === 1 ? "" : "s"} further down. The sender could have written ${auth.ignored === 1 ? "it" : "them"}.`,
+    );
+  }
 
   if (auth.dmarc?.domain && fromDomain && !domainsMatch(fromDomain, auth.dmarc.domain)) {
     flags.push(`From domain (${fromDomain}) does not match the DMARC-checked domain (${auth.dmarc.domain})`);
@@ -318,7 +379,7 @@ export function summarizeEmail(headers: Header[]): EmailSummary {
     to,
     subject,
     fromDomain,
-    auth: { spf, dkim, dmarc, dkimSignatureOnly },
+    auth: { spf, dkim, dmarc, dkimSignatureOnly, server: auth.server },
     hops: chain.hops,
     totalMs: chain.totalMs,
     flags,

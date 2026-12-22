@@ -14,6 +14,11 @@ const DOW_NAMES: Record<string, number> = {
   SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6,
 };
 
+/** AWS EventBridge counts weekdays from 1 (Sunday) to 7 (Saturday). */
+const AWS_DOW_NAMES: Record<string, number> = {
+  SUN: 1, MON: 2, TUE: 3, WED: 4, THU: 5, FRI: 6, SAT: 7,
+};
+
 /**
  * Quartz scheduler extensions: L (last), W (nearest weekday), # (nth
  * weekday of the month), e.g. "L", "5L", "15W", "LW", "6#3", "L-3".
@@ -51,6 +56,8 @@ export type CronParseResult =
       error: string;
       /** True when the expression uses Quartz-only syntax (L, W, #) we can describe but not schedule. */
       unsupported?: boolean;
+      /** How a 6-field expression was read, set together with `unsupported`. */
+      sixFieldFormat?: SixFieldFormat | null;
     };
 
 function resolveToken(
@@ -102,7 +109,7 @@ function parseField(
       const start = resolveToken(a, min, max, names);
       const end = resolveToken(b, min, max, names);
       if (start > end) {
-        if (names === DOW_NAMES) {
+        if (names === DOW_NAMES || names === AWS_DOW_NAMES) {
           // Wrap-around ranges for weekdays, e.g. FRI-MON
           addRange(set, start, max, step);
           addRange(set, min, end, step);
@@ -127,10 +134,16 @@ function buildFields(parts: string[], format: SixFieldFormat | null): CronFields
       : ["*", parts[0], parts[1], parts[2], parts[3], parts[4]];
   const year = format === "year" ? parts[5] : null;
 
-  const daysOfWeek = parseField(dow, 0, 7, DOW_NAMES);
-  if (daysOfWeek.has(7)) {
-    daysOfWeek.delete(7);
-    daysOfWeek.add(0);
+  // Stored as 0-6 from Sunday, like Date.getDay().
+  let daysOfWeek: Set<number>;
+  if (format === "year") {
+    daysOfWeek = new Set([...parseField(dow, 1, 7, AWS_DOW_NAMES)].map((d) => d - 1));
+  } else {
+    daysOfWeek = parseField(dow, 0, 7, DOW_NAMES);
+    if (daysOfWeek.has(7)) {
+      daysOfWeek.delete(7);
+      daysOfWeek.add(0);
+    }
   }
 
   // "Restricted" follows the common interpretation (croniter et al.): any
@@ -158,10 +171,16 @@ export function parseCron(expression: string, format: CronFormat = "auto"): Cron
   if (parts.length !== 5 && parts.length !== 6) {
     return { ok: false, error: `expected 5 or 6 fields, got ${parts.length}` };
   }
+  // "?" is only valid in a day field. In the third or fifth position that
+  // means year-last (AWS); seconds-first has the hour and month there.
+  const looksLikeYearLast =
+    parts.length === 6 && (/^\d{4}/.test(parts[5]) || parts[4] === "?" || parts[2] === "?");
   if (usesQuartzExtensions(parts)) {
     return {
       ok: false,
       unsupported: true,
+      sixFieldFormat:
+        parts.length === 5 ? null : format !== "auto" ? format : looksLikeYearLast ? "year" : "seconds",
       error: "uses Quartz extensions (L, W or #), which can be described but not scheduled here",
     };
   }
@@ -176,11 +195,16 @@ export function parseCron(expression: string, format: CronFormat = "auto"): Cron
 
   if (parts.length === 5) return attempt(null);
   if (format !== "auto") return attempt(format);
-  if (/^\d{4}/.test(parts[5]) || parts[4] === "?") return attempt("year");
+  if (looksLikeYearLast) return attempt("year");
   const asSeconds = attempt("seconds");
   if (asSeconds.ok) return asSeconds;
   const asYear = attempt("year");
   return asYear.ok ? asYear : asSeconds;
+}
+
+/** cronstrue options for a format: AWS numbers weekdays from 1, the rest from 0. */
+export function cronstrueOptions(format: SixFieldFormat | null) {
+  return { use24HourTimeFormat: true, dayOfWeekStartIndexZero: format !== "year" };
 }
 
 /**
