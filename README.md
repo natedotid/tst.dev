@@ -32,7 +32,7 @@ Everything else:
 | Passwords and Tokens | `/generate/password/` | Random passwords, EFF wordlist passphrases, API tokens, and an entropy meter |
 | HTTP Status Codes | `/reference/status/` | IANA-assigned status codes with names, notes, and RFC references; filter by code or text |
 
-The home page, the "All tools" menu and the Cmd+K / Ctrl+K search each list all of them.
+The home page, the "All tools" menu and the Cmd+K / Ctrl+K search each list all of them. Opening a tool from a paste on the home page takes the text along, in memory only. The light or dark theme follows the device.
 
 ## Privacy and security
 
@@ -93,7 +93,7 @@ For an S3 + CloudFront deployment the usual pieces are: a private bucket with or
 - `app/` one folder per tool and section; each page is a thin server component with the route's metadata and the tool
 - `components/` the client tool components, layout, and shared UI primitives
 - `lib/` pure, framework-free logic; the pure modules are covered by co-located unit tests
-- `scripts/` Node scripts that regenerate the brand images from `public/logo.svg`, and the browser check
+- `scripts/` Node scripts that regenerate the brand images from `public/logo.svg` (`logo-on-light.svg` is the same mark in the dark text color), and the browser check
 - `cloudfront/` the viewer-request function for S3 + CloudFront
 - `.github/workflows/ci.yml` runs the tests, lint, build, and browser check on push and pull request
 
