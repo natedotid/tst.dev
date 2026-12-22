@@ -229,12 +229,14 @@ async function run(engine) {
     await page.goto(`${base}/regex/`);
     await page.getByRole("heading", { name: /^Matches \([1-9]/ }).waitFor({ timeout: 10_000 });
     check(`a slow download isn't a slow pattern${delayed ? "" : " (download not slowed in this browser)"}`, true);
-    await typeInto(page, "Test string", `${"a".repeat(40)}!`);
-    await page.getByLabel("Regex pattern").fill("(a+)+$");
+    // Not the textbook (a+)+$: Safari's engine gives up on that one by itself,
+    // on a fast machine before the limit is reached.
+    await typeInto(page, "Test string", "a".repeat(1000));
+    await page.getByLabel("Regex pattern").fill("a*a*a*a*b");
     await page.getByText("Matching took longer").waitFor({ timeout: 10_000 });
     check("a runaway pattern is stopped", true);
     await page.getByLabel("Regex pattern").fill("a");
-    await page.getByRole("heading", { name: /^Matches \(1\)|^Matches \(40\)/ }).waitFor({ timeout: 10_000 });
+    await page.getByRole("heading", { name: "Matches (1000)" }).waitFor({ timeout: 10_000 });
     check("the next pattern works", true);
   });
 
