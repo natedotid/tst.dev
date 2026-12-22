@@ -411,6 +411,12 @@ async function run(engine) {
     const output = await editor(page, "Formatted output").innerText();
     check("large numbers stay as written", output.includes("1234567890123456789"), output);
 
+    await typeInto(page, "JSON input", '{"a":1,\n"b":}');
+    await page.getByText("Invalid JSON at line 2").waitFor();
+    await page.locator(".tst-error-line").first().waitFor({ timeout: 5000 }).catch(() => {});
+    const marked = await page.locator(".tst-error-line").allInnerTexts();
+    check("the line with the error is marked", marked.join() === '"b":}', marked.join());
+
     await page.goto(`${base}/diff/`);
     await typeInto(page, "Original text", `first\n${"long line ".repeat(40)}\nsame`);
     await typeInto(page, "Modified text", "first\nsame");

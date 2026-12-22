@@ -10,6 +10,7 @@ import {
   findJsonHazards,
   formatJson,
   jsonArrayItems,
+  jsonErrorLine,
   parseJsonExact,
   shortList,
   unsavedNumbers,
@@ -25,15 +26,6 @@ const MODES: Array<{ id: OutputMode; label: string }> = [
   { id: "yaml", label: "YAML" },
   { id: "ndjson", label: "NDJSON" },
 ];
-
-/** Extract a 1-based line number from a JSON.parse error message. */
-function jsonErrorLine(message: string, text: string): number | null {
-  const line = message.match(/line (\d+)/i);
-  if (line) return Number(line[1]);
-  const pos = message.match(/position (\d+)/i);
-  if (pos) return text.slice(0, Number(pos[1])).split("\n").length;
-  return null;
-}
 
 /** What the user should know about a valid document, or null. */
 function documentNote(text: string, mode: OutputMode): string | null {
@@ -123,7 +115,7 @@ export function JsonTool() {
       return { ...empty, output, note: documentNote(input, mode) };
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      const line = jsonErrorLine(message, input);
+      const line = jsonErrorLine(input);
       return { ...empty, error: message, errorLines: line ? [line] : [] };
     }
   }, [input, mode]);

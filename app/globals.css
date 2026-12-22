@@ -230,10 +230,6 @@ input[type="range"]::-moz-range-thumb {
 
 /* Error line markers (JSON validation) */
 .cm-editor .tst-error-line {
-  background: color-mix(in srgb, var(--color-danger) 8%, transparent);
-}
-.cm-editor .tst-error-line .cm-gutterElement {
-  background: color-mix(in srgb, var(--color-danger) 25%, transparent);
-  color: var(--color-danger);
-  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  box-shadow: inset 2px 0 var(--color-danger);
 }

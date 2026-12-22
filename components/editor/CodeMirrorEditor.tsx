@@ -100,6 +100,7 @@ function errorLinesField(getLines: () => number[]) {
       }
       return value.map(transaction.changes);
     },
+    provide: (field) => EditorView.decorations.from(field),
   });
 }
 

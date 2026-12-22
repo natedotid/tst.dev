@@ -157,3 +157,61 @@ export function shortList(items: string[], max = 3): string {
   const shown = items.slice(0, max).join(", ");
   return items.length > max ? `${shown} and ${items.length - max} more` : shown;
 }
+
+const SPACE_RE = /[ \t\n\r]*/y;
+const VALUE_RE =
+  /"[^"\\\u0000-\u001f]*(?:\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})[^"\\\u0000-\u001f]*)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y;
+
+/**
+ * The 1-based line where a document stops being JSON, or null if it is valid.
+ * JSON.parse can't tell: Safari never gives a position, and Chrome leaves it
+ * out for some errors.
+ */
+export function jsonErrorLine(text: string): number | null {
+  const open: string[] = [];
+  let expect: "value" | "first item" | "first key" | "key" | "colon" | "separator" = "value";
+  let at = 0;
+  const lineHere = () => {
+    // For a document that just ends, the last line with something on it.
+    const before = text.slice(0, at);
+    return (at === text.length ? before.trimEnd() : before).split("\n").length;
+  };
+
+  for (;;) {
+    SPACE_RE.lastIndex = at;
+    SPACE_RE.exec(text);
+    at = SPACE_RE.lastIndex;
+    const c = text[at];
+
+    if (expect === "separator" && open.length === 0) return at === text.length ? null : lineHere();
+
+    const inObject = open[open.length - 1] === "{";
+    if (expect === "colon") {
+      if (c !== ":") return lineHere();
+      expect = "value";
+      at++;
+    } else if (c === (inObject ? "}" : "]") && open.length > 0 && /^(first|sep)/.test(expect)) {
+      open.pop();
+      expect = "separator";
+      at++;
+    } else if (expect === "separator") {
+      if (c !== ",") return lineHere();
+      expect = inObject ? "key" : "value";
+      at++;
+    } else if (expect === "key" || expect === "first key") {
+      VALUE_RE.lastIndex = at;
+      if (c !== '"' || !VALUE_RE.test(text)) return lineHere();
+      expect = "colon";
+      at = VALUE_RE.lastIndex;
+    } else if (c === "{" || c === "[") {
+      open.push(c);
+      expect = c === "{" ? "first key" : "first item";
+      at++;
+    } else {
+      VALUE_RE.lastIndex = at;
+      if (!VALUE_RE.test(text)) return lineHere();
+      expect = "separator";
+      at = VALUE_RE.lastIndex;
+    }
+  }
+}
