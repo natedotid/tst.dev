@@ -65,13 +65,14 @@ export default function RootLayout({
       <head>
         {/* Fathom Analytics is optional: the script is included only when
             NEXT_PUBLIC_FATHOM_SITE_ID is set at build time. It records a
-            cookieless pageview with no personal data. The Domain Inspector's
+            cookieless pageview, and skips browsers that send Do Not Track. The Domain Inspector's
             user-triggered DNS and crt.sh requests go straight from the browser
             to those services. */}
         {fathomSiteId ? (
           <script
             src="https://cdn.usefathom.com/script.js"
             data-site={fathomSiteId}
+            data-honor-dnt="true"
             defer
           />
         ) : null}
