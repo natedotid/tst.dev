@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseJsonl, toJsonl } from "./jsonl";
+import { parseJsonl } from "./jsonl";
 
 describe("parseJsonl", () => {
   it("parses valid lines", () => {
@@ -56,30 +56,5 @@ describe("parseJsonl", () => {
     const r = parseJsonl('{"only":true}');
     expect(r.okCount).toBe(1);
     expect(r.keyUnion).toEqual(["only"]);
-  });
-});
-
-describe("toJsonl", () => {
-  it("serializes an array to one record per line", () => {
-    expect(toJsonl([{ a: 1 }, { b: 2 }])).toBe('{"a":1}\n{"b":2}');
-  });
-
-  it("serializes a non-array value as a single line", () => {
-    expect(toJsonl({ a: 1 })).toBe('{"a":1}');
-    expect(toJsonl(42)).toBe("42");
-  });
-
-  it("round-trips through parseJsonl", () => {
-    const records = [{ id: 1, tags: ["a"] }, { id: 2, tags: [] }, "scalar", 7];
-    const parsed = parseJsonl(toJsonl(records));
-    expect(parsed.okCount).toBe(records.length);
-    expect(parsed.values).toEqual(records);
-  });
-
-  it("throws on top-level non-serializable values", () => {
-    expect(() => toJsonl(undefined)).toThrow(/serializable/);
-    expect(() => toJsonl(() => 1)).toThrow(/serializable/);
-    // Nested functions are dropped by JSON.stringify, standard behavior.
-    expect(toJsonl({ fn: () => 1 })).toBe("{}");
   });
 });

@@ -136,6 +136,10 @@ describe("JSON mode (canonicalized computeSideBySide)", () => {
     expect(canonical.removedLines).toBe(0);
   });
 
+  it("sees a difference between large numbers that round to the same value", () => {
+    expect(normalizeJson('{"id":1234567890123456789}')).not.toBe(normalizeJson('{"id":1234567890123456788}'));
+  });
+
   it("still detects real value changes", () => {
     const a = '{"a": 1, "b": 2}';
     const b = '{"a": 1, "b": 3}';

@@ -5,7 +5,15 @@ import { stringify } from "yaml";
 import { CodeMirrorEditor } from "@/components/editor/CodeMirrorEditor";
 import { Button, CopyButton, ErrorBanner, Panel } from "@/components/ui";
 import { useRememberedField } from "@/lib/remember";
-import { parseJsonl, toJsonl } from "@/lib/jsonl";
+import { parseJsonl } from "@/lib/jsonl";
+import {
+  findJsonHazards,
+  formatJson,
+  jsonArrayItems,
+  parseJsonExact,
+  shortList,
+  unsavedNumbers,
+} from "@/lib/json-text";
 import { cn } from "@/lib/utils";
 
 type OutputMode = "formatted-2" | "formatted-4" | "minified" | "yaml" | "ndjson";
@@ -25,6 +33,23 @@ function jsonErrorLine(message: string, text: string): number | null {
   const pos = message.match(/position (\d+)/i);
   if (pos) return text.slice(0, Number(pos[1])).split("\n").length;
   return null;
+}
+
+/** What the user should know about a valid document, or null. */
+function documentNote(text: string, mode: OutputMode): string | null {
+  const hazards = findJsonHazards(text);
+  const notes: string[] = [];
+  if (hazards.repeatedKeys.length > 0) {
+    const keys = shortList(hazards.repeatedKeys.map((k) => `“${k}”`));
+    notes.push(
+      mode === "yaml"
+        ? `Repeated keys: ${keys}. YAML doesn’t allow them, so only the last value of each is kept.`
+        : `Repeated keys: ${keys}. They’re left as they are, but most parsers keep only the last value.`,
+    );
+  }
+  const rounded = mode === "yaml" ? unsavedNumbers(hazards) : [];
+  if (rounded.length > 0) notes.push(`Rounded in the YAML output: ${shortList(rounded)}.`);
+  return notes.length > 0 ? notes.join(" ") : null;
 }
 
 export function JsonTool() {
@@ -47,6 +72,7 @@ export function JsonTool() {
       errorLines: [] as number[],
       output: "",
       stats: null as string | null,
+      note: null as string | null,
     };
     if (!input.trim()) return empty;
 
@@ -59,9 +85,8 @@ export function JsonTool() {
           const data: unknown = JSON.parse(trimmed);
           if (Array.isArray(data)) {
             return {
-              error: null,
-              errorLines: [],
-              output: toJsonl(data),
+              ...empty,
+              output: jsonArrayItems(trimmed).join("\n"),
               stats: `JSON array → ${data.length} record${data.length === 1 ? "" : "s"}`,
             };
           }
@@ -70,7 +95,7 @@ export function JsonTool() {
         }
       }
       const parsed = parseJsonl(input);
-      const output = parsed.lines.map((l) => (l.ok ? JSON.stringify(l.value) : l.text)).join("\n");
+      const output = parsed.lines.map((l) => (l.ok ? formatJson(l.text, 0) : l.text)).join("\n");
       const keys =
         parsed.keyUnion.length > 0
           ? ` · keys: ${parsed.keyUnion.slice(0, 10).join(", ")}${
@@ -78,6 +103,7 @@ export function JsonTool() {
             }`
           : "";
       return {
+        ...empty,
         error:
           parsed.errorCount > 0
             ? `${parsed.errorCount} of ${parsed.lines.length} lines are not valid JSON`
@@ -89,18 +115,16 @@ export function JsonTool() {
     }
 
     try {
-      const data: unknown = JSON.parse(input);
+      const data = parseJsonExact(input); // throws on invalid JSON
       const output =
         mode === "yaml"
           ? stringify(data)
-          : mode === "minified"
-            ? JSON.stringify(data)
-            : JSON.stringify(data, null, mode === "formatted-4" ? 4 : 2);
-      return { error: null, errorLines: [], output, stats: null };
+          : formatJson(input, mode === "minified" ? 0 : mode === "formatted-4" ? 4 : 2);
+      return { ...empty, output, note: documentNote(input, mode) };
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       const line = jsonErrorLine(message, input);
-      return { error: message, errorLines: line ? [line] : [], output: "", stats: null };
+      return { ...empty, error: message, errorLines: line ? [line] : [] };
     }
   }, [input, mode]);
 
@@ -139,6 +163,7 @@ export function JsonTool() {
       </div>
 
       {result.stats && <p className="text-[13px] text-faint">{result.stats}</p>}
+      {result.note && <p className="text-[13px] text-warning">{result.note}</p>}
 
       {result.error && (
         <ErrorBanner>

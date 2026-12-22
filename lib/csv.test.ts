@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv, rowsToObjects, objectsToCsv, type CsvParse } from "./csv";
+import { type CsvParse, headerNames, objectsToCsv, parseCsv, rowsToObjects } from "./csv";
+import { parseJsonExact } from "./json-text";
 
 const BOM = String.fromCharCode(0xfeff);
 
@@ -128,12 +129,19 @@ describe("rowsToObjects", () => {
     expect(rowsToObjects(rows("a,b,c\n1,2"), true)).toEqual([{ a: "1", b: "2", c: "" }]);
   });
 
-  it("ignores cells beyond the header", () => {
-    expect(rowsToObjects(rows("a,b\n1,2,3"), true)).toEqual([{ a: "1", b: "2" }]);
+  it("names columns that go past the header", () => {
+    expect(rowsToObjects(rows("a,b\n1,2,3"), true)).toEqual([{ a: "1", b: "2", column_3: "3" }]);
   });
 
-  it("lets the last column win on duplicate headers", () => {
-    expect(rowsToObjects(rows("a,b,a\n1,2,3"), true)).toEqual([{ a: "3", b: "2" }]);
+  it("numbers repeated headers instead of dropping a column", () => {
+    expect(rowsToObjects(rows("a,b,a\n1,2,3"), true)).toEqual([{ a: "1", b: "2", a_2: "3" }]);
+    // The generated name never collides with a real one.
+    expect(rowsToObjects(rows("a,a,a_2\n1,2,3"), true)).toEqual([{ a: "1", a_3: "2", a_2: "3" }]);
+    expect(headerNames(rows("a,a\n1,2,3"))).toEqual({ names: ["a", "a_2", "column_3"], renamed: 1, added: 1 });
+  });
+
+  it("keeps a column named __proto__", () => {
+    expect(JSON.stringify(rowsToObjects(rows("__proto__,b\n1,2"), true))).toBe('[{"__proto__":"1","b":"2"}]');
   });
 
   it("returns an empty array for a header-only input", () => {
@@ -222,6 +230,17 @@ describe("objectsToCsv", () => {
     expect(objectsToCsv([{ a: 1, b: { c: 2 } }])).toEqual({ csv: 'a,b\r\n1,"{""c"":2}"' });
     expect(objectsToCsv([{ a: [1, 2] }])).toEqual({ csv: 'a\r\n"[1,2]"' });
     expect(objectsToCsv([[1, { x: 1 }]])).toEqual({ csv: '1,"{""x"":1}"' });
+  });
+
+  it("handles more rows than a function call can take as arguments", () => {
+    const out = objectsToCsv(Array.from({ length: 200_000 }, () => [1]));
+    expect("csv" in out && out.csv.length).toBe(200_000 * 3 - 2);
+  });
+
+  it("writes large integers exactly", () => {
+    expect(objectsToCsv(parseJsonExact('[{"id":1234567890123456789,"o":{"n":1234567890123456789}}]'))).toEqual({
+      csv: 'id,o\r\n1234567890123456789,"{""n"":1234567890123456789}"',
+    });
   });
 
   it("rejects non-array and mixed-type input", () => {

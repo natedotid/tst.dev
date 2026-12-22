@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Copy } from "lucide-react";
 import { CodeMirrorEditor } from "@/components/editor/CodeMirrorEditor";
 import { Badge, CopyButton, ErrorBanner, Field, Panel } from "@/components/ui";
+import { formatJson, parseJsonExact, stringifyExact } from "@/lib/json-text";
 import { useRememberedField } from "@/lib/remember";
 import { base64UrlDecode, formatLocal, relativeTime } from "@/lib/utils";
 
@@ -25,11 +26,11 @@ interface JwtParse {
 function decodeSegment(segment: string): { text: string; json: Record<string, unknown> | null; error: string | null } {
   try {
     const decoded = base64UrlDecode(segment);
-    const json = JSON.parse(decoded) as unknown;
+    const json = parseJsonExact(decoded);
     if (json === null || typeof json !== "object" || Array.isArray(json)) {
       return { text: "", json: null, error: "the segment is not a JSON object" };
     }
-    return { text: JSON.stringify(json, null, 2), json: json as Record<string, unknown>, error: null };
+    return { text: formatJson(decoded, 2), json: json as Record<string, unknown>, error: null };
   } catch (e) {
     return { text: "", json: null, error: e instanceof Error ? e.message : "decode failed" };
   }
@@ -62,7 +63,7 @@ function parseJwt(token: string): JwtParse {
     iat: claims ? num(claims["iat"]) : null,
     nbf: claims ? num(claims["nbf"]) : null,
     // `sub` is a string per the JWT spec but many issuers emit numbers.
-    sub: typeof subRaw === "string" || typeof subRaw === "number" ? String(subRaw) : null,
+    sub: ["string", "number", "bigint"].includes(typeof subRaw) ? String(subRaw) : null,
   };
 }
 
@@ -104,7 +105,7 @@ function ClaimRow({ k, v, now }: { k: string; v: unknown; now: number }) {
           {k}
         </span>
         <span className="min-w-0 break-all text-right font-mono text-[13px] text-info">
-          {typeof v === "string" ? v : JSON.stringify(v)}
+          {typeof v === "string" ? v : stringifyExact(v)}
         </span>
       </div>
       {isTime && (
@@ -199,7 +200,7 @@ export function JwtTool() {
                       <Badge tone="success">Not expired · expires {relativeTime(new Date(parsed.exp * 1000), now)}</Badge>
                     )
                   ) : (
-                    <Badge tone="neutral">No `exp` claim, never expires</Badge>
+                    <Badge tone="neutral">No exp claim, so no expiry</Badge>
                   )}
                   {parsed.nbf !== null && parsed.nbf * 1000 > now && (
                     <Badge tone="warning">Not valid yet · valid {relativeTime(new Date(parsed.nbf * 1000), now)}</Badge>

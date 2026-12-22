@@ -8,6 +8,7 @@ import { stringify } from "yaml";
 import { detect, type Detection } from "@/lib/detectors";
 import { passwordHint } from "@/lib/entropy";
 import { nextRuns, parseCron, toCronstrueExpression } from "@/lib/cron";
+import { stringifyExact } from "@/lib/json-text";
 import { cn, formatLocal, formatUtc, relativeTime } from "@/lib/utils";
 import { Badge, CodePreview, CopyButton, NetworkBadge, RememberToggle, RouteBadge } from "@/components/ui";
 import { useRememberedField } from "@/lib/remember";
@@ -80,8 +81,8 @@ function JwtPreview({ d, now }: { d: Extract<Detection, { kind: "jwt" }>; now: n
         )}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <CodePreview text={d.header ? truncateLines(JSON.stringify(d.header, null, 2), 14) : `⚠ ${d.headerError}`} />
-        <CodePreview text={d.payload ? truncateLines(JSON.stringify(d.payload, null, 2), 14) : `⚠ ${d.payloadError}`} />
+        <CodePreview text={d.header ? truncateLines(stringifyExact(d.header, 2), 14) : `⚠ ${d.headerError}`} />
+        <CodePreview text={d.payload ? truncateLines(stringifyExact(d.payload, 2), 14) : `⚠ ${d.payloadError}`} />
       </div>
     </div>
   );

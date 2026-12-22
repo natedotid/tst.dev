@@ -4,6 +4,8 @@
  * leading BOM. Delimiter auto-detection counts candidates in the first line.
  */
 
+import { stringifyExact } from "./json-text";
+
 export type Delimiter = "," | ";" | "\t" | "|" | "auto";
 export type ConcreteDelimiter = Exclude<Delimiter, "auto">;
 
@@ -116,7 +118,7 @@ function csvField(value: unknown): string {
     value === null || value === undefined
       ? ""
       : typeof value === "object"
-        ? JSON.stringify(value)
+        ? stringifyExact(value)
         : String(value);
   if (/[",\r\n]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;
@@ -145,7 +147,7 @@ export function objectsToCsv(data: unknown): { csv: string } | { error: string }
 
   // Array of arrays: no header; ragged rows padded with "".
   if (data.every((v) => Array.isArray(v))) {
-    const width = Math.max(...(data as unknown[][]).map((r) => r.length));
+    const width = (data as unknown[][]).reduce((max, r) => Math.max(max, r.length), 0);
     const lines = (data as unknown[][]).map((r) =>
       Array.from({ length: width }, (_, i) => csvField(r[i])),
     );
@@ -153,12 +155,9 @@ export function objectsToCsv(data: unknown): { csv: string } | { error: string }
   }
 
   // Array of objects: header row is the union of keys in first-seen order.
-  const keys = data.reduce<string[]>((acc, v) => {
-    for (const k of Object.keys(v as Record<string, unknown>)) {
-      if (!acc.includes(k)) acc.push(k);
-    }
-    return acc;
-  }, []);
+  const keySet = new Set<string>();
+  for (const v of data) for (const k of Object.keys(v as Record<string, unknown>)) keySet.add(k);
+  const keys = [...keySet];
   const lines = [
     keys.map((k) => csvField(k)),
     ...data.map((v) => keys.map((k) => csvField((v as Record<string, unknown>)[k]))),
@@ -166,23 +165,51 @@ export function objectsToCsv(data: unknown): { csv: string } | { error: string }
   return { csv: lines.map((line) => line.join(",")).join("\r\n") };
 }
 
+export interface HeaderNames {
+  names: string[];
+  /** How many repeated column names were renamed. */
+  renamed: number;
+  /** How many columns had cells but no name in the header row. */
+  added: number;
+}
+
+/**
+ * One object key per column, so no cell is lost: a repeated name gets a
+ * number ("id", "id_2"), and columns past the header row become "column_4".
+ */
+export function headerNames(rows: string[][]): HeaderNames {
+  const [head = [], ...rest] = rows;
+  const width = rest.reduce((max, r) => Math.max(max, r.length), head.length);
+  const used = new Set(head);
+  const seen = new Set<string>();
+  let renamed = 0;
+  const names = Array.from({ length: width }, (_, i) => {
+    let name = head[i] ?? `column_${i + 1}`;
+    if (seen.has(name) || (i >= head.length && used.has(name))) {
+      const base = name;
+      let n = 2;
+      while (used.has(`${base}_${n}`)) n++;
+      name = `${base}_${n}`;
+      if (i < head.length) renamed++;
+    }
+    used.add(name);
+    seen.add(name);
+    return name;
+  });
+  return { names, renamed, added: width - head.length };
+}
+
 /**
  * Map parsed rows to JSON-friendly values.
- *  - header: true  → array of objects keyed by the first row. Missing trailing
- *    cells become ""; extra cells are ignored; duplicate header names: last
- *    column wins.
+ *  - header: true  → array of objects keyed by headerNames(rows). Missing
+ *    trailing cells become "".
  *  - header: false → array of rows (arrays).
  */
 export function rowsToObjects(rows: string[][], header: boolean): unknown[] {
   if (rows.length === 0) return [];
   if (!header) return rows;
 
-  const [head, ...rest] = rows;
-  return rest.map((r) => {
-    const obj: Record<string, string> = {};
-    head.forEach((key, i) => {
-      obj[key] = r[i] ?? "";
-    });
-    return obj;
-  });
+  const { names } = headerNames(rows);
+  // fromEntries, not assignment, so a column named __proto__ is kept too.
+  return rows.slice(1).map((r) => Object.fromEntries(names.map((key, i) => [key, r[i] ?? ""])));
 }

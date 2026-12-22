@@ -1,6 +1,7 @@
 import { base64UrlDecode } from "./utils";
 import { base32Decode, hexDecode } from "./codec";
 import { parseJsonl } from "./jsonl";
+import { formatJson, parseJsonExact } from "./json-text";
 
 /** Result of running the smart-detection heuristics over a scratchpad input. */
 export type Detection =
@@ -53,11 +54,11 @@ const HEADER_LINE_RE = /^[A-Za-z][A-Za-z0-9-]*:\s*\S/;
 
 function tryB64UrlJson(segment: string): { value: Record<string, unknown> } | { error: string } {
   try {
-    const json = JSON.parse(base64UrlDecode(segment));
+    const json = parseJsonExact(base64UrlDecode(segment));
     if (json === null || typeof json !== "object" || Array.isArray(json)) {
       return { error: "not a JSON object" };
     }
-    return { value: json };
+    return { value: json as Record<string, unknown> };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "decode failed" };
   }
@@ -93,7 +94,7 @@ function detectJwt(input: string): Extract<Detection, { kind: "jwt" }> | null {
   const exp = typeof expRaw === "number" ? expRaw : null;
   const iat = typeof iatRaw === "number" ? iatRaw : null;
   const nbf = typeof nbfRaw === "number" ? nbfRaw : null;
-  const sub = typeof subRaw === "string" || typeof subRaw === "number" ? String(subRaw) : null;
+  const sub = ["string", "number", "bigint"].includes(typeof subRaw) ? String(subRaw) : null;
 
   return {
     kind: "jwt",
@@ -127,12 +128,12 @@ function detectJson(input: string): Extract<Detection, { kind: "json" }> | null 
   // Require an object/array shape so bare numbers don't shadow epoch detection.
   if (!(trimmed.startsWith("{") || trimmed.startsWith("["))) return null;
   try {
-    const data: unknown = JSON.parse(trimmed);
+    const data = parseJsonExact(trimmed);
     return {
       kind: "json",
       data,
-      formatted: JSON.stringify(data, null, 2),
-      minified: JSON.stringify(data),
+      formatted: formatJson(trimmed, 2),
+      minified: formatJson(trimmed, 0),
     };
   } catch {
     return null;

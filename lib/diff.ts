@@ -1,4 +1,5 @@
 import { diffLines, diffWords } from "diff";
+import { formatJson } from "./json-text";
 
 /** A run of text within one line. `changed` marks inline character edits. */
 export interface Segment {
@@ -25,7 +26,9 @@ export interface SideBySide {
 }
 
 /**
- * Canonicalize a JSON document (parse → pretty-print with 2-space indent).
+ * Canonicalize a JSON document (same content, 2-space indent). Numbers are
+ * compared as written, so two large IDs that round to the same value still
+ * show up as different.
  * Returns null when the input is not valid JSON. In "Compare as JSON" mode
  * both sides are canonicalized before diffing, so pure formatting differences
  * don't show up as changes, while real edits (values, key order, structure)
@@ -34,7 +37,8 @@ export interface SideBySide {
 export function normalizeJson(text: string): string | null {
   if (!text.trim()) return null;
   try {
-    return JSON.stringify(JSON.parse(text), null, 2);
+    JSON.parse(text);
+    return formatJson(text, 2);
   } catch {
     return null;
   }

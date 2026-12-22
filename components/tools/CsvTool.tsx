@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { objectsToCsv, parseCsv, rowsToObjects, type Delimiter } from "@/lib/csv";
+import { headerNames, objectsToCsv, parseCsv, rowsToObjects, type Delimiter } from "@/lib/csv";
+import { findJsonHazards, parseJsonExact, shortList, unsavedNumbers } from "@/lib/json-text";
 import { CodeMirrorEditor } from "@/components/editor/CodeMirrorEditor";
 import { Button, CopyButton, ErrorBanner, Panel } from "@/components/ui";
 import { useRememberedField } from "@/lib/remember";
@@ -22,9 +23,33 @@ interface ToolResult {
   line: number | null;
   output: string;
   count: number;
+  /** Something the user should know about a successful conversion. */
+  note: string | null;
 }
 
-const EMPTY: ToolResult = { error: null, line: null, output: "", count: 0 };
+const EMPTY: ToolResult = { error: null, line: null, output: "", count: 0, note: null };
+
+function csvNote(rows: string[][]): string | null {
+  const { renamed, added } = headerNames(rows);
+  const notes: string[] = [];
+  if (renamed > 0) notes.push("Repeated column names have a number added, so every column is kept.");
+  if (added > 0) {
+    notes.push("Some rows have more cells than the header row. The extra columns are named column_N.");
+  }
+  return notes.length > 0 ? notes.join(" ") : null;
+}
+
+function jsonNote(text: string): string | null {
+  const hazards = findJsonHazards(text);
+  const notes: string[] = [];
+  if (hazards.repeatedKeys.length > 0) {
+    const keys = shortList(hazards.repeatedKeys.map((k) => `“${k}”`));
+    notes.push(`Repeated keys in one object: ${keys}. Only the last value of each is kept.`);
+  }
+  const rounded = unsavedNumbers(hazards);
+  if (rounded.length > 0) notes.push(`Rounded: ${shortList(rounded)}.`);
+  return notes.length > 0 ? notes.join(" ") : null;
+}
 
 export function CsvTool() {
   const [direction, setDirection] = useState<Direction>("to-json");
@@ -39,24 +64,34 @@ export function CsvTool() {
       if (!input.trim()) return EMPTY;
       const parsed = parseCsv(input, delimiter);
       if ("error" in parsed) {
-        return { error: parsed.error, line: parsed.line, output: "", count: 0 };
+        return { ...EMPTY, error: parsed.error, line: parsed.line };
       }
       const data = rowsToObjects(parsed.rows, header);
-      return { error: null, line: null, output: JSON.stringify(data, null, 2), count: data.length };
+      return {
+        ...EMPTY,
+        output: JSON.stringify(data, null, 2),
+        count: data.length,
+        note: header ? csvNote(parsed.rows) : null,
+      };
     }
 
     if (!jsonInput.trim()) return EMPTY;
     let data: unknown;
     try {
-      data = JSON.parse(jsonInput);
+      data = parseJsonExact(jsonInput);
     } catch (e) {
-      return { error: e instanceof Error ? e.message : "Invalid JSON", line: null, output: "", count: 0 };
+      return { ...EMPTY, error: e instanceof Error ? e.message : "Invalid JSON" };
     }
     const converted = objectsToCsv(data);
     if ("error" in converted) {
-      return { error: converted.error, line: null, output: "", count: 0 };
+      return { ...EMPTY, error: converted.error };
     }
-    return { error: null, line: null, output: converted.csv, count: Array.isArray(data) ? data.length : 0 };
+    return {
+      ...EMPTY,
+      output: converted.csv,
+      count: Array.isArray(data) ? data.length : 0,
+      note: jsonNote(jsonInput),
+    };
   }, [direction, input, jsonInput, delimiter, header]);
 
   const activeInput = direction === "to-json" ? input : jsonInput;
@@ -136,6 +171,7 @@ export function CsvTool() {
             : `Invalid JSON: ${result.error}`}
         </ErrorBanner>
       )}
+      {result.note && <p className="text-[13px] text-warning">{result.note}</p>}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title={direction === "to-json" ? "Input" : "Input (JSON)"} bodyClassName="p-0 flex flex-col">

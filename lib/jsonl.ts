@@ -25,7 +25,7 @@ export interface JsonlParse {
   objectCount: number;
   /** Union of object keys, in first-seen order across object lines. */
   keyUnion: string[];
-  /** Values of the ok lines, in order (for re-serialization). */
+  /** Values of the ok lines, in order. */
   values: unknown[];
 }
 
@@ -65,21 +65,4 @@ export function parseJsonl(text: string): JsonlParse {
 
   const okCount = lines.filter((l) => l.ok).length;
   return { lines, okCount, errorCount: lines.length - okCount, objectCount, keyUnion, values };
-}
-
-/**
- * Serialize to NDJSON. Arrays become one record per line; any other JSON
- * value becomes a single line. Throws if the value is not JSON-serializable.
- */
-export function toJsonl(value: unknown): string {
-  const records: unknown[] = Array.isArray(value) ? value : [value];
-  const out: string[] = [];
-  for (const record of records) {
-    const line = JSON.stringify(record);
-    if (line === undefined) {
-      throw new Error("Value is not JSON-serializable");
-    }
-    out.push(line);
-  }
-  return out.join("\n");
 }
