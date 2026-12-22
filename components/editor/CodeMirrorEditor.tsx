@@ -13,7 +13,7 @@ import {
   placeholder,
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { EditorState, StateField, type Range } from "@codemirror/state";
+import { Annotation, EditorState, StateField, Transaction, type Range } from "@codemirror/state";
 import {
   HighlightStyle,
   bracketMatching,
@@ -103,6 +103,9 @@ function errorLinesField(getLines: () => number[]) {
   });
 }
 
+/** Marks a change that came from the `value` prop rather than from the user. */
+const fromProp = Annotation.define<boolean>();
+
 /* --------------------------------- component -------------------------------- */
 
 export function CodeMirrorEditor({
@@ -154,10 +157,15 @@ export function CodeMirrorEditor({
           EditorView.lineWrapping,
           placeholder(placeholderText),
           EditorState.readOnly.of(readOnly),
+          // The label belongs on the element that takes focus.
+          EditorView.contentAttributes.of(ariaLabel ? { "aria-label": ariaLabel } : {}),
           keymap.of([...defaultKeymap, ...historyKeymap]),
           errorLinesField(() => errorLinesRef.current),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) {
+            // Only report the user's own edits. Reporting a synced prop value
+            // would make a tool's default text look like an edit, which then
+            // overwrites the remembered input on every load.
+            if (update.docChanged && !update.transactions.some((t) => t.annotation(fromProp))) {
               onChangeRef.current?.(update.state.doc.toString());
             }
           }),
@@ -183,6 +191,7 @@ export function CodeMirrorEditor({
     if (value !== current) {
       view.dispatch({
         changes: { from: 0, to: current.length, insert: value },
+        annotations: [fromProp.of(true), Transaction.addToHistory.of(false)],
       });
     }
   }, [value, language, readOnly]);
@@ -199,13 +208,7 @@ export function CodeMirrorEditor({
   };
 
   const body = (
-    <div
-      ref={hostRef}
-      role={readOnly ? "textbox" : undefined}
-      aria-label={ariaLabel}
-      aria-readonly={readOnly || undefined}
-      className="min-h-0 flex-1 overflow-hidden"
-    />
+    <div ref={hostRef} className="min-h-0 flex-1 overflow-hidden" />
   );
 
   if (!showToolbar) {
