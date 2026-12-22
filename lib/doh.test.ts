@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   DOH_TYPE_NUMBERS,
   doHurl,
+  failureReason,
   isValidDomain,
   joinTxtStrings,
+  lookupOutcome,
   normalizeDomainInput,
   parseDohJson,
 } from "./doh";
@@ -80,7 +82,7 @@ describe("joinTxtStrings", () => {
   it("decodes backslash escapes", () => {
     expect(joinTxtStrings('"say \\"hi\\""')).toBe('say "hi"');
     expect(joinTxtStrings('"a\\\\b"')).toBe("a\\b");
-    expect(joinTxtStrings('"caf\\195\\169"')).toBe("cafÃ©");
+    expect(joinTxtStrings('"caf\\195\\169"')).toBe("café");
   });
 
   it("returns unquoted or malformed data unchanged", () => {
@@ -174,5 +176,22 @@ describe("parseDohJson", () => {
       expect(r.status).toBe("UNKNOWN");
       expect(r.error).toBeTruthy();
     }
+  });
+});
+
+describe("lookupOutcome", () => {
+  const answer = { name: "example.com", type: "TXT" as const, data: "x", ttl: 60 };
+
+  it("tells a missing record from a lookup that failed", () => {
+    expect(lookupOutcome({ status: "NOERROR", answers: [answer] })).toBe("answered");
+    expect(lookupOutcome({ status: "NOERROR", answers: [] })).toBe("empty");
+    expect(lookupOutcome({ status: "NXDOMAIN", answers: [] })).toBe("empty");
+    expect(lookupOutcome({ status: "SERVFAIL", answers: [] })).toBe("failed");
+    expect(lookupOutcome({ status: "UNKNOWN", answers: [], error: "x" })).toBe("failed");
+  });
+
+  it("gives a reason for a failure", () => {
+    expect(failureReason({ status: "SERVFAIL", answers: [] })).toContain("SERVFAIL");
+    expect(failureReason({ status: "UNKNOWN", answers: [], error: "no answer" })).toBe("no answer");
   });
 });

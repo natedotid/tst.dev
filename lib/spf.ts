@@ -9,7 +9,7 @@ export interface SpfMechanism {
   /** Mechanism name: all, include, ip4, ip6, a, mx, ptr, exists. */
   type: string;
   qualifier: SpfQualifier;
-  /** Argument after the colon (include domain, ip4 CIDR, exists query). Empty for `all`, `a`, `mx`, `ptr`. */
+  /** Argument: what follows the colon, or a bare prefix length for `a/24`. Empty when there is none. */
   value: string;
 }
 
@@ -33,7 +33,9 @@ const ARG_MACHINES = new Set(["include", "ip4", "ip6", "exists", "exist"]);
 const OPTARG_MACHINES = new Set(["a", "mx", "ptr"]);
 const BARE_MACHINES = new Set(["all"]);
 
-const MECHANISM_RE = /^([+~?-]?)([a-z][a-z0-9]*)(?::(.+))?$/;
+// Names are case-insensitive (RFC 7208 §4.6.1). `a` and `mx` may carry a
+// prefix length with no colon: a/24, mx//64.
+const MECHANISM_RE = /^([+~?-]?)([a-z][a-z0-9]*)(?::(.+)|(\/.+))?$/i;
 const MODIFIER_RE = /^([a-z][a-z0-9-]*)=(.+)$/i;
 
 export function parseSpf(record: string): SpfParse {
@@ -64,8 +66,8 @@ export function parseSpf(record: string): SpfParse {
     const mech = token.match(MECHANISM_RE);
     if (mech) {
       const qualifier = (mech[1] || "+") as SpfQualifier;
-      const type = mech[2];
-      const value = mech[3] ?? "";
+      const type = mech[2].toLowerCase();
+      const value = mech[3] ?? mech[4] ?? "";
       const known = ARG_MACHINES.has(type) || OPTARG_MACHINES.has(type) || BARE_MACHINES.has(type);
       const missingRequiredArg = ARG_MACHINES.has(type) && value === "";
       if (!known || missingRequiredArg) {
@@ -87,15 +89,18 @@ export function parseSpf(record: string): SpfParse {
 }
 
 /**
- * Count the mechanisms that cause DNS lookups during evaluation (a, mx,
- * include, exist/exists): the RFC 7208 limit is 10 queries per evaluation.
- * Static count only: an `include`'s own record can add more.
+ * Count the terms that cause DNS lookups during evaluation (RFC 7208
+ * §4.6.4): a, mx, ptr, include, exists, and the redirect modifier. The limit
+ * is 10 per evaluation. Static count only: an `include`'s own record can add
+ * more.
  */
 export function countSpfLookups(record: string): { staticLookups: number; wouldExceed: boolean } {
   const parsed = parseSpf(record);
-  const staticLookups = parsed.mechanisms.filter((m) =>
-    ["a", "mx", "include", "exists", "exist"].includes(m.type),
+  const mechanisms = parsed.mechanisms.filter((m) =>
+    ["a", "mx", "ptr", "include", "exists", "exist"].includes(m.type),
   ).length;
+  // redirect is only followed when there is no `all` (§6.1).
+  const staticLookups = mechanisms + (parsed.modifiers.redirect && parsed.all === null ? 1 : 0);
   return { staticLookups, wouldExceed: staticLookups > 10 };
 }
 
@@ -106,54 +111,70 @@ const QUALIFIER_WORD: Record<SpfQualifier, string> = {
   "?": "neutral",
 };
 
-/** Plain-English explanation lines for a parsed SPF record. */
+/** "this domain", or the named host, with any prefix length spelled out. */
+function hostArg(value: string): string {
+  const slash = value.indexOf("/");
+  const host = slash === -1 ? value : value.slice(0, slash);
+  return `${host || "this domain"}${slash === -1 ? "" : `, widened to ${value.slice(slash)}`}`;
+}
+
+/** One sentence per term of a parsed SPF record. */
 export function explainSpf(record: string): string[] {
   const parsed = parseSpf(record);
   if (parsed.error) return [parsed.error];
 
   const lines: string[] = [];
   for (const m of parsed.mechanisms) {
-    const q = QUALIFIER_WORD[m.qualifier];
+    // Anything but a plain pass changes what the mechanism means, so say so.
+    const q = m.qualifier === "+" ? "" : ` Result: ${QUALIFIER_WORD[m.qualifier]}.`;
     switch (m.type) {
       case "all":
         lines.push(
           m.qualifier === "-"
-            ? "Everything not matched above is explicitly rejected (−all, the recommended ending)."
-            : m.qualifier === "+"
-              ? "Everything not matched above is accepted (+all: this is an open relay and should be tightened)."
-              : `Everything not matched above is ${q} (~all softfails, ?all is neutral).`,
+            ? "Any other sender fails (-all)."
+            : m.qualifier === "~"
+              ? "Any other sender gets a softfail: usually accepted, but marked as suspicious (~all)."
+              : m.qualifier === "+"
+                ? "Any other sender passes too (+all), so this record doesn't restrict anyone."
+                : "Any other sender is neutral (?all), which is treated the same as having no SPF result.",
         );
         break;
       case "include":
-        lines.push(`Delegates to the SPF policy of ${m.value} (its lookups count against yours).`);
+        lines.push(`Includes the SPF record of ${m.value} (its lookups count toward yours).${q}`);
         break;
       case "ip4":
-        lines.push(`Allows the IPv4 address or range ${m.value}.`);
+        lines.push(`Matches the IPv4 address or range ${m.value}.${q}`);
         break;
       case "ip6":
-        lines.push(`Allows the IPv6 address or range ${m.value}.`);
+        lines.push(`Matches the IPv6 address or range ${m.value}.${q}`);
         break;
       case "a":
-        lines.push(`Allows the address(es) of this domain's own A record${m.value ? ` for ${m.value}` : ""}.`);
+        lines.push(`Matches the A and AAAA records of ${hostArg(m.value)}.${q}`);
         break;
       case "mx":
-        lines.push(`Allows this domain's mail exchanger(s)${m.value ? ` for ${m.value}` : ""}.`);
+        lines.push(`Matches the mail servers (MX) of ${hostArg(m.value)}.${q}`);
         break;
       case "ptr":
-        lines.push("Allows senders whose reverse DNS matches (reverse lookups; discouraged).");
+        lines.push(`Matches senders whose reverse DNS is under ${hostArg(m.value)}. RFC 7208 says not to use ptr.${q}`);
         break;
       case "exists":
       case "exist":
-        lines.push(`Allows if the DNS lookup ${m.value} resolves to anything.`);
+        lines.push(`Matches if ${m.value} has an A record.${q}`);
         break;
     }
   }
-  if (parsed.all === null) {
-    lines.push('No "all" mechanism: senders not matched above are implicitly neutral (effectively open).');
+  if (parsed.all === null && !parsed.modifiers.redirect) {
+    lines.push('There is no "all" at the end, so any other sender is neutral.');
   }
   for (const [key, value] of Object.entries(parsed.modifiers)) {
-    if (key === "exp") lines.push(`Fail-explanation template is hosted at ${value}.`);
-    else if (key === "redirect") lines.push(`Evaluation redirects to ${value}'s SPF record.`);
+    if (key === "exp") lines.push(`The explanation for a fail is published at ${value}.`);
+    else if (key === "redirect") {
+      lines.push(
+        parsed.all === null
+          ? `Any other sender is checked against the SPF record of ${value}, which decides the result.`
+          : `redirect=${value} is ignored, because the record has an "all".`,
+      );
+    }
   }
   for (const token of parsed.unknownTokens) {
     lines.push(`Unrecognized token: ${token}`);

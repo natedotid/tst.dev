@@ -58,7 +58,7 @@ export interface DohResult {
  */
 export function parseDohJson(json: unknown): DohResult {
   if (typeof json !== "object" || json === null) {
-    return { status: "UNKNOWN", answers: [], error: "Malformed resolver response" };
+    return { status: "UNKNOWN", answers: [], error: "the resolver sent something unreadable" };
   }
   const raw = json as Record<string, unknown>;
   const status = mapStatus(typeof raw.Status === "number" ? raw.Status : -1);
@@ -80,10 +80,26 @@ export function parseDohJson(json: unknown): DohResult {
 }
 
 /**
+ * Whether a lookup answered the question. "failed" covers network errors and
+ * DNS errors such as SERVFAIL: the record may well exist, so callers must not
+ * report it as missing.
+ */
+export function lookupOutcome(result: DohResult): "answered" | "empty" | "failed" {
+  if (result.error || (result.status !== "NOERROR" && result.status !== "NXDOMAIN")) return "failed";
+  return result.answers.length > 0 ? "answered" : "empty";
+}
+
+/** Why a failed lookup failed, for display. */
+export function failureReason(result: DohResult): string {
+  return result.error ?? `the resolver returned ${result.status}`;
+}
+
+/**
  * A TXT record's text. Resolvers render the RDATA as one or more quoted
  * character-strings (`"v=spf1 include:a " "include:b -all"`); SPF (RFC 7208
  * §3.3) and DKIM (RFC 6376 §3.6.2.2) concatenate them with no separator.
- * Backslash escapes inside a string (\" \\ and \DDD decimal) are decoded.
+ * Backslash escapes inside a string (\" \\ and \DDD decimal) are decoded, and
+ * the resulting bytes are read as UTF-8.
  * Data that isn't a well-formed sequence of quoted strings is returned
  * unchanged.
  */
@@ -91,6 +107,7 @@ export function joinTxtStrings(data: string): string {
   const s = data.trim();
   if (!s.startsWith('"')) return data;
   let out = "";
+  let escapedBytes = false;
   let i = 0;
   while (i < s.length) {
     const c = s[i];
@@ -107,6 +124,7 @@ export function joinTxtStrings(data: string): string {
         const dec = s.slice(i + 1, i + 4);
         if (/^\d{3}$/.test(dec)) {
           out += String.fromCharCode(Number(dec));
+          escapedBytes ||= Number(dec) > 127;
           i += 4;
         } else {
           out += s[i + 1];
@@ -124,7 +142,9 @@ export function joinTxtStrings(data: string): string {
     }
     if (!closed) return data;
   }
-  return out;
+  // Only when every character is a byte; otherwise it's already text.
+  if (!escapedBytes || /[^\u0000-\u00ff]/.test(out)) return out;
+  return new TextDecoder().decode(Uint8Array.from(out, (ch) => ch.charCodeAt(0)));
 }
 
 /**
@@ -159,6 +179,8 @@ export function doHurl(resolver: "cloudflare" | "google", name: string, type: Do
     : `https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${t}`;
 }
 
+const LOOKUP_TIMEOUT_MS = 10_000;
+
 /**
  * Thin fetch wrapper (browser-only, untested by design). Never throws:
  * network failures come back as `error` so one dead query can't sink the
@@ -169,15 +191,24 @@ export async function lookupDoh(
   name: string,
   type: DohType,
 ): Promise<DohResult> {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), LOOKUP_TIMEOUT_MS);
   try {
     const res = await fetch(doHurl(resolver, name, type), {
       headers: resolver === "cloudflare" ? { accept: "application/dns-json" } : undefined,
+      signal: ac.signal,
     });
     if (!res.ok) {
-      return { status: "UNKNOWN", answers: [], error: `Resolver returned HTTP ${res.status}` };
+      return { status: "UNKNOWN", answers: [], error: `the resolver returned HTTP ${res.status}` };
     }
     return parseDohJson(await res.json());
-  } catch (e) {
-    return { status: "UNKNOWN", answers: [], error: e instanceof Error ? e.message : "Network error" };
+  } catch {
+    return {
+      status: "UNKNOWN",
+      answers: [],
+      error: ac.signal.aborted ? "the resolver didn't answer in time" : "the resolver couldn't be reached",
+    };
+  } finally {
+    clearTimeout(timer);
   }
 }

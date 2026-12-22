@@ -38,6 +38,15 @@ describe("parseSpf", () => {
     expect(r.unknownTokens).toEqual([]);
   });
 
+  it("accepts a prefix length without a colon, and names in any case", () => {
+    const r = parseSpf("v=spf1 a/24 mx//64 a:example.com/28 IP4:192.0.2.1 -ALL");
+    expect(r.unknownTokens).toEqual([]);
+    expect(r.mechanisms.map((m) => `${m.type} ${m.value}`)).toEqual([
+      "a /24", "mx //64", "a example.com/28", "ip4 192.0.2.1", "all ",
+    ]);
+    expect(r.all).toBe("-");
+  });
+
   it("accepts the pre-RFC exist alias", () => {
     const r = parseSpf("v=spf1 exist:%{i}.example.com -all");
     expect(r.mechanisms[0].type).toBe("exist");
@@ -81,6 +90,12 @@ describe("countSpfLookups", () => {
     expect(countSpfLookups(record).staticLookups).toBe(5);
   });
 
+  it("counts ptr, and redirect unless an all makes it moot", () => {
+    expect(countSpfLookups("v=spf1 ptr -all").staticLookups).toBe(1);
+    expect(countSpfLookups("v=spf1 redirect=_spf.example.com").staticLookups).toBe(1);
+    expect(countSpfLookups("v=spf1 redirect=_spf.example.com -all").staticLookups).toBe(0);
+  });
+
   it("does not count ip4/ip6/all", () => {
     const record = "v=spf1 ip4:192.0.2.1 ip6:2001:db8::/32 -all";
     expect(countSpfLookups(record).staticLookups).toBe(0);
@@ -97,25 +112,33 @@ describe("countSpfLookups", () => {
 });
 
 describe("explainSpf", () => {
-  it("explains a -all ending as recommended", () => {
+  it("explains a -all ending", () => {
     const lines = explainSpf("v=spf1 include:_spf.google.com -all");
-    expect(lines.some((l) => l.includes("explicitly rejected"))).toBe(true);
+    expect(lines.some((l) => l.includes("Any other sender fails"))).toBe(true);
     expect(lines.some((l) => l.includes("_spf.google.com"))).toBe(true);
   });
 
-  it("warns about +all as an open relay", () => {
+  it("says that +all restricts no one", () => {
     const lines = explainSpf("v=spf1 +all");
-    expect(lines.some((l) => l.toLowerCase().includes("open relay"))).toBe(true);
+    expect(lines.some((l) => l.includes("doesn't restrict anyone"))).toBe(true);
   });
 
-  it("notes a missing all mechanism as implicitly open", () => {
+  it("notes a missing all mechanism as neutral", () => {
     const lines = explainSpf("v=spf1 ip4:192.0.2.1");
-    expect(lines.some((l) => l.includes("implicitly neutral"))).toBe(true);
+    expect(lines.some((l) => l.includes("any other sender is neutral"))).toBe(true);
   });
 
   it("explains exp and redirect modifiers", () => {
     const lines = explainSpf("v=spf1 -all exp=exp.example.com");
     expect(lines.some((l) => l.includes("exp.example.com"))).toBe(true);
+  });
+
+  it("treats a redirect-only record as decided by the other record, not as open", () => {
+    const lines = explainSpf("v=spf1 redirect=_spf.example.com");
+    expect(lines).toEqual([
+      "Any other sender is checked against the SPF record of _spf.example.com, which decides the result.",
+    ]);
+    expect(explainSpf("v=spf1 redirect=_spf.example.com -all").join()).toContain("is ignored");
   });
 
   it("returns the parse error for invalid records", () => {

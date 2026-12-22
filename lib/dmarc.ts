@@ -1,5 +1,6 @@
 /**
- * DMARC record parsing and explanation (RFC 7489).
+ * DMARC record parsing and explanation (RFC 9989, which replaced RFC 7489 in
+ * May 2026). Tags retired by the new RFC are still recognized.
  * Pure: records are short text, no browser APIs needed.
  */
 
@@ -12,11 +13,13 @@ export interface DmarcParse {
   policy: DmarcPolicy | null;
   /** The `sp` tag (subdomain policy). null when absent. */
   subdomainPolicy: DmarcPolicy | null;
+  /** The `np` tag (policy for subdomains that don't exist). null when absent. */
+  nonexistentPolicy: DmarcPolicy | null;
   /** `pct` as a number; defaults to 100, null when the tag is present but malformed. */
   pct: number | null;
   /** All tags keyed by lowercased tag name, raw values. */
   tags: Record<string, string>;
-  /** Tags not in the RFC 7489 registry; likely typos. */
+  /** Tags in neither RFC; likely typos. Receivers ignore them. */
   unknownTags: string[];
   /** Set when the record is missing `v=DMARC1` or a valid `p` tag. */
   error: string | null;
@@ -26,21 +29,18 @@ const KNOWN_TAGS = new Set([
   "v",
   "p",
   "sp",
-  "pct",
+  "np",
+  "psd",
+  "t",
   "adkim",
   "aspf",
   "rua",
   "ruf",
   "fo",
+  // Retired by RFC 9989, still common in published records.
+  "pct",
   "rf",
   "ri",
-  "align",
-  "overrides",
-  "include",
-  "authfail",
-  "permfail",
-  "policyoverride",
-  "knockrdns",
 ]);
 const POLICIES: DmarcPolicy[] = ["reject", "quarantine", "none"];
 // `[\s\S]` (not `.`) so values spanning pasted line breaks aren't truncated.
@@ -51,6 +51,7 @@ export function parseDmarc(record: string): DmarcParse {
     version: null,
     policy: null,
     subdomainPolicy: null,
+    nonexistentPolicy: null,
     pct: 100,
     tags: {},
     unknownTags: [],
@@ -87,14 +88,15 @@ export function parseDmarc(record: string): DmarcParse {
     const value = m[2].trim();
     out.tags[key] = value;
 
-    if (key === "p" || key === "sp") {
+    if (key === "p" || key === "sp" || key === "np") {
       const policy = value.toLowerCase();
       if (!POLICIES.includes(policy as DmarcPolicy)) {
         out.error = `Invalid ${key} value "${value}" (expected reject, quarantine, or none)`;
         continue;
       }
       if (key === "p") out.policy = policy as DmarcPolicy;
-      else out.subdomainPolicy = policy as DmarcPolicy;
+      else if (key === "sp") out.subdomainPolicy = policy as DmarcPolicy;
+      else out.nonexistentPolicy = policy as DmarcPolicy;
     } else if (key === "pct") {
       out.pct = /^\d{1,3}$/.test(value) && Number(value) <= 100 ? Number(value) : null;
     } else if (key !== "v" && !KNOWN_TAGS.has(key)) {
@@ -109,13 +111,12 @@ export function parseDmarc(record: string): DmarcParse {
 }
 
 const POLICY_TEXT: Record<DmarcPolicy, string> = {
-  reject: "Unauthenticated mail claiming this domain should be rejected by receivers.",
-  quarantine:
-    "Unauthenticated mail claiming this domain should be flagged for spam review (quarantine) by receivers.",
-  none: "Monitor-only mode: receivers collect reports but take no action on unauthenticated mail.",
+  reject: "Asks receivers to reject mail from this domain that fails DMARC.",
+  quarantine: "Asks receivers to treat mail from this domain that fails DMARC as suspicious, usually by sending it to spam.",
+  none: "Monitoring only: receivers can send reports, but nothing happens to mail that fails.",
 };
 
-/** Plain-English explanation lines for a parsed DMARC record. */
+/** One sentence per tag of a parsed DMARC record. */
 export function explainDmarc(record: string): string[] {
   const parsed = parseDmarc(record);
   if (parsed.error) return [parsed.error];
@@ -125,21 +126,36 @@ export function explainDmarc(record: string): string[] {
   if (parsed.subdomainPolicy) {
     lines.push(
       parsed.subdomainPolicy === parsed.policy
-        ? `Subdomain policy (sp=${parsed.subdomainPolicy}): subdomains follow the same policy.`
-        : `Subdomain policy (sp=${parsed.subdomainPolicy}): subdomains follow a different policy than the apex domain.`,
+        ? `Subdomain policy (sp=${parsed.subdomainPolicy}): the same as the domain's own.`
+        : `Subdomain policy (sp=${parsed.subdomainPolicy}): subdomains get this instead of p=${parsed.policy}.`,
     );
   }
-  if (parsed.pct !== null && parsed.pct !== 100) {
-    lines.push(`pct=${parsed.pct}: the policy applies to ${parsed.pct}% of mail, not all of it.`);
+  if (parsed.nonexistentPolicy) {
+    lines.push(`Policy for subdomains that don't exist (np=${parsed.nonexistentPolicy}).`);
   }
-  if (parsed.tags.rua) lines.push(`Aggregate reports are delivered to: ${parsed.tags.rua}`);
-  if (parsed.tags.ruf) lines.push(`Forensic (failure) reports are delivered to: ${parsed.tags.ruf}`);
+  if (parsed.tags.t?.toLowerCase() === "y") {
+    lines.push(
+      parsed.policy === "none"
+        ? "Test mode (t=y): no effect with p=none."
+        : `Test mode (t=y): receivers that support it apply ${parsed.policy === "reject" ? "quarantine" : "none"} instead of ${parsed.policy}.`,
+    );
+  }
+  if (parsed.tags.psd?.toLowerCase() === "y") {
+    lines.push("Public suffix (psd=y): the domain says that others register names under it.");
+  }
+  if (parsed.pct !== null && parsed.pct !== 100) {
+    lines.push(
+      `pct=${parsed.pct}: applies the policy to ${parsed.pct}% of mail. RFC 9989 retired this tag, so newer receivers ignore it.`,
+    );
+  }
+  if (parsed.tags.rua) lines.push(`Aggregate reports go to: ${parsed.tags.rua}`);
+  if (parsed.tags.ruf) lines.push(`Failure reports go to: ${parsed.tags.ruf}`);
   const alignment: Record<string, string> = {
-    r: "relaxed alignment (shared registered domain is enough)",
-    s: "strict alignment (exact domain match required)",
+    r: "relaxed (sharing the organizational domain is enough)",
+    s: "strict (the domains must match exactly)",
   };
   if (parsed.tags.adkim && alignment[parsed.tags.adkim]) {
-    lines.push(`Authentication alignment (adkim): ${alignment[parsed.tags.adkim]}.`);
+    lines.push(`DKIM alignment (adkim): ${alignment[parsed.tags.adkim]}.`);
   }
   if (parsed.tags.aspf && alignment[parsed.tags.aspf]) {
     lines.push(`SPF alignment (aspf): ${alignment[parsed.tags.aspf]}.`);

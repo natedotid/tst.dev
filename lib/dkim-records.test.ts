@@ -88,8 +88,15 @@ describe("parseDkimRecord", () => {
     expect(r.keyBits).toBe(2048);
   });
 
-  it("requires the v=DKIM1 version tag first", () => {
-    expect(parseDkimRecord("p=abc").error).toMatch(/version tag/);
+  it("accepts a record without v=, as several mail providers publish", () => {
+    const parsed = parseDkimRecord("k=rsa; t=s; p=QUJD");
+    expect(parsed.error).toBeNull();
+    expect(parsed.version).toBeNull();
+    expect(parsed.publicKey).toBe("QUJD");
+  });
+
+  it("rejects a wrong or misplaced version tag", () => {
+    expect(parseDkimRecord(`p=${B64_2048}; v=DKIM1`).error).toMatch(/version tag/);
     expect(parseDkimRecord(`v=DKIM2; p=${B64_2048}`).error).toMatch(/version tag/);
   });
 
@@ -129,7 +136,7 @@ describe("explainDkim", () => {
 
   it("warns about sub-2048-bit RSA keys", () => {
     const lines = explainDkim(`v=DKIM1; p=${B64_1024}`);
-    expect(lines.some((l) => l.includes("below the current 2048-bit minimum"))).toBe(true);
+    expect(lines.some((l) => l.includes("shorter than the recommended 2048 bits"))).toBe(true);
   });
 
   it("reports a revoked key", () => {
@@ -146,6 +153,14 @@ describe("explainDkim", () => {
   it("returns the parse error for invalid records", () => {
     const lines = explainDkim("nope");
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/version tag/);
+    expect(lines[0]).toMatch(/Missing required p tag/);
+  });
+
+  it("reads h= as hash algorithms, s= as the service and t= as flags", () => {
+    const text = explainDkim(`v=DKIM1; h=sha256; s=email; t=y:s; p=${B64_2048}`).join("\n");
+    expect(text).toMatch(/hash algorithms \(h=\): sha256/);
+    expect(text).toMatch(/service \(s=\): email/);
+    expect(text).toMatch(/Test mode \(t=y\)/);
+    expect(text).toMatch(/\(t=s\)/);
   });
 });

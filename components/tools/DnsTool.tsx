@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Badge, Button, ErrorBanner, Field, Panel } from "@/components/ui";
 import {
+  failureReason,
   isValidDomain,
   joinTxtStrings,
   lookupDoh,
+  lookupOutcome,
   normalizeDomainInput,
   type DohAnswer,
   type DohResult,
@@ -44,7 +46,8 @@ interface CertState {
 
 /** Diff two answer sets for the resolver-comparison view. */
 function diffAnswers(a: DohAnswer[], b: DohAnswer[]) {
-  const key = (x: DohAnswer) => `${x.name}|${x.type}|${x.data}`;
+  // Resolvers may quote or split the same TXT record differently.
+  const key = (x: DohAnswer) => `${x.name}|${x.type}|${x.type === "TXT" ? joinTxtStrings(x.data) : x.data}`;
   const setA = new Set(a.map(key));
   const setB = new Set(b.map(key));
   const added = b.filter((x) => !setA.has(key(x))); // in the other resolver, not primary
@@ -74,15 +77,23 @@ export function DnsTool() {
 
   const trimmed = normalizeDomainInput(domain);
 
+  // Every new lookup gets a number. A reply that belongs to an older one is
+  // dropped, so results for one domain never show up under another.
+  const lookupRun = useRef(0);
+
   async function handleLookup() {
     if (!isValidDomain(trimmed)) {
       setLookupError("Enter a valid domain to look up (e.g. example.com).");
       return;
     }
+    const run = ++lookupRun.current;
     setLookupError(null);
+    setLookup(null);
     setCerts(null);
     setCertError(null);
+    setCheckingCerts(false);
     setDkim(null);
+    setCheckingDkim(false);
     setLooking(true);
     try {
       const other: ResolverId = resolver === "cloudflare" ? "google" : "cloudflare";
@@ -103,18 +114,17 @@ export function DnsTool() {
         });
         secondary = { resolver: other, records: secRecords };
       }
+      if (run !== lookupRun.current) return;
       setLookup({ domain: trimmed, resolver, records, dmarc: dmarcResult, secondary });
     } finally {
-      setLooking(false);
+      if (run === lookupRun.current) setLooking(false);
     }
   }
 
   async function handleCerts() {
-    const d = lookup?.domain ?? trimmed;
-    if (!isValidDomain(d)) {
-      setCertError("Look up a domain first, then check its certificates.");
-      return;
-    }
+    if (!lookup) return;
+    const d = lookup.domain;
+    const run = lookupRun.current;
     setCertError(null);
     setCerts(null);
     setCheckingCerts(true);
@@ -124,22 +134,24 @@ export function DnsTool() {
       const res = await fetch(crtShUrl(d), { headers: { accept: "application/json" }, signal: ac.signal });
       if (!res.ok) throw new Error(`crt.sh returned HTTP ${res.status}`);
       const parse = parseCrtSh(await res.json(), d);
+      if (run !== lookupRun.current) return;
       if (parse.error) {
         setCertError(parse.error);
         return;
       }
       setCerts({ domain: d, parse });
     } catch (e) {
+      if (run !== lookupRun.current) return;
       setCertError(
-        e instanceof DOMException && e.name === "AbortError"
-          ? "crt.sh didn’t respond within 30 seconds. It is often overloaded; try again later."
-          : e instanceof Error
+        ac.signal.aborted
+          ? "crt.sh didn’t answer within 30 seconds. It’s often overloaded, so try again later."
+          : e instanceof Error && e.message.startsWith("crt.sh")
             ? e.message
-            : "Failed to fetch certificate-transparency data.",
+            : "crt.sh couldn’t be reached, or sent something that isn’t certificate data.",
       );
     } finally {
       clearTimeout(timer);
-      setCheckingCerts(false);
+      if (run === lookupRun.current) setCheckingCerts(false);
     }
   }
 
@@ -150,12 +162,14 @@ export function DnsTool() {
       setDkim({ selector, record: null, error: "Enter a selector: letters, digits, '-', '_' or '.'." });
       return;
     }
+    const run = lookupRun.current;
     setCheckingDkim(true);
     try {
       const name = `${selector}._domainkey.${lookup.domain}`;
       const res = await lookupDoh(lookup.resolver, name, "TXT");
-      if (res.error) {
-        setDkim({ selector, record: null, error: res.error });
+      if (run !== lookupRun.current) return;
+      if (lookupOutcome(res) === "failed") {
+        setDkim({ selector, record: null, error: `Couldn’t check: ${failureReason(res)}.` });
         return;
       }
       // DKIM names are often CNAMEs to a provider; only TXT answers hold the key.
@@ -164,7 +178,7 @@ export function DnsTool() {
       const record = texts.find((t) => /^\s*v=DKIM1\b/i.test(t) || /(^|;)\s*p=/.test(t)) ?? null;
       setDkim({ selector, record, error: null });
     } finally {
-      setCheckingDkim(false);
+      if (run === lookupRun.current) setCheckingDkim(false);
     }
   }
 
@@ -172,11 +186,17 @@ export function DnsTool() {
     if (!lookup) return null;
     // TXT answers arrive as quoted character-strings; join them before matching.
     const apexTxt = lookup.records.TXT.answers.map((a) => joinTxtStrings(a.data));
-    const spfText = apexTxt.find((t) => /^v=spf1\b/i.test(t.trim()));
-    const dmarcText = lookup.dmarc.answers
+    const spfTexts = apexTxt.filter((t) => /^v=spf1(\s|$)/i.test(t.trim()));
+    const dmarcTexts = lookup.dmarc.answers
       .map((a) => joinTxtStrings(a.data))
-      .find((t) => /^v=DMARC1\b/i.test(t.trim()));
+      .filter((t) => /^v\s*=\s*DMARC1\b/i.test(t.trim()));
+    const spfText = spfTexts[0];
+    const dmarcText = dmarcTexts[0];
     return {
+      spfFailure: lookupOutcome(lookup.records.TXT) === "failed" ? failureReason(lookup.records.TXT) : null,
+      spfCount: spfTexts.length,
+      dmarcFailure: lookupOutcome(lookup.dmarc) === "failed" ? failureReason(lookup.dmarc) : null,
+      dmarcCount: dmarcTexts.length,
       spf: spfText ? parseSpf(spfText) : null,
       spfLookups: spfText ? countSpfLookups(spfText) : null,
       spfExplain: spfText ? explainSpf(spfText) : null,
@@ -234,13 +254,7 @@ export function DnsTool() {
 
       {lookupError && <ErrorBanner>{lookupError}</ErrorBanner>}
 
-      {!lookup && !lookupError && (
-        <Panel title="Result">
-          <p className="py-4 text-center text-[13px] text-faint">
-            Enter a domain and choose a resolver, then click Lookup. Nothing is fetched until you do.
-          </p>
-        </Panel>
-      )}
+      {looking && !lookup && <p className="text-[13px] text-faint">Looking up…</p>}
 
       {lookup && (
         <RecordsPanel lookup={lookup} />
@@ -262,13 +276,15 @@ export function DnsTool() {
         <ResolversPanel lookup={lookup} />
       )}
 
-      <CertificatesPanel
-        domain={lookup?.domain ?? trimmed}
-        certs={certs}
-        checking={checkingCerts}
-        error={certError}
-        onCheck={handleCerts}
-      />
+      {lookup && (
+        <CertificatesPanel
+          domain={lookup.domain}
+          certs={certs}
+          checking={checkingCerts}
+          error={certError}
+          onCheck={handleCerts}
+        />
+      )}
 
       <PrivacyNote />
     </div>
@@ -293,23 +309,22 @@ function RecordsPanel({ lookup }: { lookup: LookupState }) {
 
 function RecordRow({ type, result }: { type: DohType; result: DohResult }) {
   const answers = result.answers;
+  const outcome = lookupOutcome(result);
   return (
     <div className="border-b border-border-subtle py-2 last:border-0">
       <div className="mb-1 flex items-center gap-2">
         <Badge tone="accent" className="font-mono">
           {type}
         </Badge>
-        {result.error && <span className="text-[12px] text-danger">{result.error}</span>}
-        {!result.error && result.status === "NXDOMAIN" && (
-          <span className="text-[12px] text-faint">NXDOMAIN (no such name)</span>
+        {outcome === "failed" && (
+          <span className="text-[13px] text-danger">Lookup failed: {failureReason(result)}.</span>
         )}
-        {!result.error && result.status !== "NOERROR" && result.status !== "NXDOMAIN" && (
-          <span className="text-[12px] text-danger">{result.status}</span>
+        {outcome === "empty" && (
+          <span className="text-[13px] text-faint">
+            {result.status === "NXDOMAIN" ? "This name doesn’t exist (NXDOMAIN)." : "None."}
+          </span>
         )}
       </div>
-      {!result.error && answers.length === 0 && (
-        <p className="text-[13px] text-faint">No {type} records.</p>
-      )}
       <div className="space-y-1">
         {answers.map((a, i) => (
           <div key={i} className="flex gap-3 font-mono text-[13px] leading-relaxed">
@@ -350,7 +365,13 @@ function EmailAuthPanel({
       <div className="space-y-4">
         {/* SPF */}
         <div>
-          <SubHeading label="SPF" present={!!email.spf} />
+          <SubHeading label="SPF" present={!!email.spf} failed={email.spfFailure !== null} />
+          {email.spfCount > 1 && (
+            <p className="text-[13px] text-danger">
+              This domain has {email.spfCount} SPF records. Receivers treat that as an error and ignore all of
+              them. The first one is explained here.
+            </p>
+          )}
           {email.spf && email.spfExplain && email.spfLookups ? (
             <div className="space-y-1">
               <ul className="space-y-0.5 text-[13px] leading-relaxed text-foreground/90">
@@ -371,13 +392,23 @@ function EmailAuthPanel({
               )}
             </div>
           ) : (
-            <p className="text-[13px] text-faint">No SPF record found in the apex TXT.</p>
+            <p className="text-[13px] text-faint">
+              {email.spfFailure !== null
+                ? `The TXT lookup failed (${email.spfFailure}), so there may still be an SPF record.`
+                : `No SPF record in the TXT records of ${lookup.domain}.`}
+            </p>
           )}
         </div>
 
         {/* DMARC */}
         <div>
-          <SubHeading label="DMARC" present={!!email.dmarc} />
+          <SubHeading label="DMARC" present={!!email.dmarc} failed={email.dmarcFailure !== null} />
+          {email.dmarcCount > 1 && (
+            <p className="text-[13px] text-danger">
+              There are {email.dmarcCount} DMARC records here. Receivers ignore all of them. The first one is
+              explained here.
+            </p>
+          )}
           {email.dmarc && email.dmarcExplain ? (
             <div className="space-y-1">
               <ul className="space-y-0.5 text-[13px] leading-relaxed text-foreground/90">
@@ -391,14 +422,25 @@ function EmailAuthPanel({
             </div>
           ) : (
             <p className="text-[13px] text-faint">
-              No DMARC record at <span className="font-mono">_dmarc.{lookup.domain}</span>.
+              {email.dmarcFailure !== null ? (
+                `The DMARC lookup failed (${email.dmarcFailure}), so there may still be a record.`
+              ) : (
+                <>
+                  No DMARC record at <span className="font-mono">_dmarc.{lookup.domain}</span>. If this is a
+                  subdomain, the parent domain’s record applies.
+                </>
+              )}
             </p>
           )}
         </div>
 
         {/* DKIM */}
         <div>
-          <SubHeading label="DKIM" present={!!dkim?.record} />
+          {dkim ? (
+            <SubHeading label="DKIM" present={!!dkim.record} failed={dkim.error !== null} />
+          ) : (
+            <h3 className="mb-1.5 text-[13px] font-medium text-foreground">DKIM</h3>
+          )}
           <p className="text-[13px] leading-relaxed text-muted">
             DKIM keys live at{" "}
             <span className="font-mono text-foreground/90">&lt;selector&gt;._domainkey.{lookup.domain}</span>.
@@ -460,6 +502,10 @@ function EmailAuthPanel({
 
 // The derived email-authentication shape computed by the useMemo in DnsTool.
 type EmailShape = {
+  spfFailure: string | null;
+  spfCount: number;
+  dmarcFailure: string | null;
+  dmarcCount: number;
   spf: ReturnType<typeof parseSpf> | null;
   spfLookups: ReturnType<typeof countSpfLookups> | null;
   spfExplain: string[] | null;
@@ -467,11 +513,13 @@ type EmailShape = {
   dmarcExplain: string[] | null;
 };
 
-function SubHeading({ label, present }: { label: string; present: boolean }) {
+function SubHeading({ label, present, failed }: { label: string; present: boolean; failed: boolean }) {
   return (
     <div className="mb-1.5 flex items-center gap-2">
-      <h3 className="text-xs font-medium uppercase tracking-wider text-muted">{label}</h3>
-      <Badge tone={present ? "success" : "neutral"}>{present ? "found" : "not found"}</Badge>
+      <h3 className="text-[13px] font-medium text-foreground">{label}</h3>
+      <Badge tone={present ? "success" : failed ? "danger" : "neutral"}>
+        {present ? "found" : failed ? "lookup failed" : "not found"}
+      </Badge>
     </div>
   );
 }
@@ -488,6 +536,10 @@ function ResolversPanel({ lookup }: { lookup: LookupState }) {
         {RECORD_TYPES.map((t) => {
           const a = lookup.records[t];
           const b = lookup.secondary!.records[t];
+          const failed = [
+            lookupOutcome(a) === "failed" ? resolverLabel(primary) : null,
+            lookupOutcome(b) === "failed" ? resolverLabel(other) : null,
+          ].filter(Boolean);
           const diff = diffAnswers(a.answers, b.answers);
           return (
             <div key={t} className="border-b border-border-subtle py-2 last:border-0">
@@ -495,7 +547,11 @@ function ResolversPanel({ lookup }: { lookup: LookupState }) {
                 <Badge tone="accent" className="font-mono">
                   {t}
                 </Badge>
-                {diff.match ? (
+                {failed.length > 0 ? (
+                  <span className="text-[13px] text-danger">
+                    Can’t compare: the lookup through {failed.join(" and ")} failed.
+                  </span>
+                ) : diff.match ? (
                   <span className="text-[12px] text-success">identical</span>
                 ) : (
                   <span className="text-[12px] text-warning">
@@ -505,7 +561,7 @@ function ResolversPanel({ lookup }: { lookup: LookupState }) {
                   </span>
                 )}
               </div>
-              {!diff.match && (
+              {failed.length === 0 && !diff.match && (
                 <div className="space-y-1 font-mono text-[13px]">
                   {diff.added.map((x, i) => (
                     <div key={`a${i}`} className="flex gap-2 text-success">
@@ -531,10 +587,11 @@ function ResolversPanel({ lookup }: { lookup: LookupState }) {
 
 /* --------------------------- Certificates panel ---------------------------- */
 
-function certState(notAfter: string): { label: string; expired: boolean } {
-  const d = new Date(notAfter.replace(" ", "T") + "Z");
-  const expired = !Number.isNaN(d.getTime()) && d.getTime() < Date.now();
-  return { label: expired ? "expired" : "valid", expired };
+/** Dates only: crt.sh doesn't say here whether a certificate was revoked. */
+function certState(notAfter: string): { label: string; tone: "danger" | "success" | "neutral" } {
+  const t = new Date(notAfter.replace(" ", "T") + "Z").getTime();
+  if (Number.isNaN(t)) return { label: "unknown", tone: "neutral" };
+  return t < Date.now() ? { label: "expired", tone: "danger" } : { label: "not expired", tone: "success" };
 }
 
 function CertificatesPanel({
@@ -554,14 +611,13 @@ function CertificatesPanel({
     <Panel
       title="Certificates"
       actions={
-        <Button size="sm" onClick={onCheck} disabled={checking || !isValidDomain(domain)}>
+        <Button size="sm" onClick={onCheck} disabled={checking}>
           {checking ? "Checking…" : "Check certificates"}
         </Button>
       }
     >
-      <p className="mb-2 text-[12px] text-faint">
-        Source: crt.sh, a third-party certificate-transparency index. Requests go directly from your
-        browser to crt.sh.
+      <p className="mb-2 text-[13px] text-muted">
+        Searches crt.sh, a public log of issued certificates, for {domain}.
       </p>
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {certs && (
@@ -594,7 +650,7 @@ function CertificatesPanel({
                           <td className="break-all px-3 py-2 text-muted">{c.issuer}</td>
                           <td className="whitespace-nowrap px-3 py-2 font-mono text-muted">{c.notAfter}</td>
                           <td className="px-3 py-2">
-                            <Badge tone={st.expired ? "danger" : "success"}>{st.label}</Badge>
+                            <Badge tone={st.tone}>{st.label}</Badge>
                           </td>
                         </tr>
                       );
@@ -628,13 +684,10 @@ function CertificatesPanel({
 
 function PrivacyNote() {
   return (
-    <Panel title="Privacy">
-      <p className="text-[13px] leading-relaxed text-muted">
-        Lookups go <strong className="text-foreground/90">directly from your browser</strong> to the
-        DNS-over-HTTPS resolver you chose (Cloudflare or Google) and, for certificates, to crt.sh’s
-        public certificate-transparency index. The DKIM selector check uses the same resolver.
-        Nothing is looked up until you click.
-      </p>
-    </Panel>
+    <p className="max-w-2xl text-[13px] leading-relaxed text-muted">
+      Your browser sends the domain straight to the resolver you pick, Cloudflare or Google, when you click
+      Lookup. The DKIM check uses the same resolver. Certificates come from crt.sh, and only when you ask
+      for them.
+    </p>
   );
 }

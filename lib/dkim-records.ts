@@ -6,7 +6,7 @@
 export type DkimKeyType = "rsa" | "ed25519" | "ecdsa";
 
 export interface DkimParse {
-  /** "DKIM1" when the version tag is valid; null when missing or wrong. */
+  /** "DKIM1" when the version tag is present; null when it is missing or wrong. */
   version: string | null;
   /** Key type; defaults to "rsa" when the k tag is absent. */
   keyType: DkimKeyType;
@@ -22,7 +22,7 @@ export interface DkimParse {
   tags: Record<string, string>;
   /** Tags not in the RFC 6376 registry; likely typos. */
   unknownTags: string[];
-  /** Set when the record is missing `v=DKIM1`, or `p` is not valid base64. */
+  /** Set when `v` is wrong or misplaced, or `p` is missing or not valid base64. */
   error: string | null;
 }
 
@@ -114,13 +114,17 @@ export function parseDkimRecord(record: string): DkimParse {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  // The version tag must be the first tag and must be exactly `v=DKIM1`.
-  const firstMatch = segments[0].match(/^v\s*=\s*([^;]+)$/);
-  if (!firstMatch || firstMatch[1].trim() !== "DKIM1") {
-    out.error = `Missing or invalid version tag (expected "v=DKIM1", found "${segments[0]}")`;
-    return out;
+  // The version tag is optional, but when it's there it must come first and
+  // be exactly `v=DKIM1` (RFC 6376 §3.6.1).
+  const vIndex = segments.findIndex((s) => /^v\s*=/.test(s));
+  if (vIndex !== -1) {
+    const version = segments[vIndex].replace(/^v\s*=\s*/, "").trim();
+    if (vIndex !== 0 || version !== "DKIM1") {
+      out.error = `Invalid version tag (expected "v=DKIM1" first, found "${segments[vIndex]}")`;
+      return out;
+    }
+    out.version = "DKIM1";
   }
-  out.version = "DKIM1";
 
   for (const segment of segments) {
     const m = segment.match(TAG_RE);
@@ -169,7 +173,7 @@ export function parseDkimRecord(record: string): DkimParse {
   return out;
 }
 
-/** Plain-English explanation lines for a parsed DKIM record. */
+/** One sentence per meaningful tag of a parsed DKIM record. */
 export function explainDkim(record: string): string[] {
   const parsed = parseDkimRecord(record);
   if (parsed.error) return [parsed.error];
@@ -182,9 +186,15 @@ export function explainDkim(record: string): string[] {
   const size = parsed.keyBits ? `${parsed.keyBits}-bit ` : "";
   lines.push(`Public ${size}${parsed.keyType} key, ${parsed.publicKeyBytes} bytes of key material.`);
   if (parsed.keyType === "rsa" && parsed.keyBits !== null && parsed.keyBits < 2048) {
-    lines.push(`${parsed.keyBits}-bit RSA is below the current 2048-bit minimum. Consider rotating to a larger key.`);
+    lines.push(`${parsed.keyBits}-bit RSA is shorter than the recommended 2048 bits. Consider replacing it with a longer key.`);
   }
-  if (parsed.tags.s) lines.push(`Hash algorithms: ${parsed.tags.s}.`);
+  if (parsed.tags.h) lines.push(`Accepted hash algorithms (h=): ${parsed.tags.h}.`);
+  if (parsed.tags.s && parsed.tags.s !== "*") lines.push(`Only for this service (s=): ${parsed.tags.s}.`);
+  const flags = (parsed.tags.t ?? "").split(":").map((f) => f.trim().toLowerCase());
+  if (flags.includes("y")) {
+    lines.push("Test mode (t=y): receivers treat failed signatures as if the mail were unsigned.");
+  }
+  if (flags.includes("s")) lines.push("The signing identity must use this exact domain, not a subdomain (t=s).");
   if (parsed.tags.ttl) lines.push(`Record TTL hint: ${parsed.tags.ttl} seconds (receivers may ignore this).`);
   if (parsed.notes) lines.push(`Notes: ${parsed.notes}`);
   for (const tag of parsed.unknownTags) {

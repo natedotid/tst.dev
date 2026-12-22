@@ -81,7 +81,7 @@ describe("parseDmarc", () => {
 describe("explainDmarc", () => {
   it("explains a reject policy", () => {
     const lines = explainDmarc("v=DMARC1; p=reject");
-    expect(lines.some((l) => l.includes("rejected"))).toBe(true);
+    expect(lines.some((l) => l.includes("reject mail"))).toBe(true);
   });
 
   it("describes none as monitor-only", () => {
@@ -97,13 +97,20 @@ describe("explainDmarc", () => {
 
   it("describes subdomain policy differences", () => {
     const lines = explainDmarc("v=DMARC1; p=none; sp=reject");
-    expect(lines.some((l) => l.includes("different policy"))).toBe(true);
+    expect(lines.some((l) => l.includes("instead of p=none"))).toBe(true);
   });
 
   it("explains alignment tags", () => {
     const lines = explainDmarc("v=DMARC1; p=reject; adkim=r; aspf=s");
-    expect(lines.some((l) => l.includes("relaxed alignment"))).toBe(true);
-    expect(lines.some((l) => l.includes("strict alignment"))).toBe(true);
+    expect(lines.some((l) => l.includes("DKIM alignment (adkim): relaxed"))).toBe(true);
+    expect(lines.some((l) => l.includes("SPF alignment (aspf): strict"))).toBe(true);
+  });
+
+  it("explains the RFC 9989 tags instead of calling them unrecognized", () => {
+    const lines = explainDmarc("v=DMARC1; p=reject; np=reject; t=y; psd=n");
+    expect(lines.some((l) => l.includes("np=reject"))).toBe(true);
+    expect(lines.some((l) => l.includes("quarantine instead of reject"))).toBe(true);
+    expect(lines.some((l) => l.includes("Unrecognized"))).toBe(false);
   });
 
   it("returns the parse error for invalid records", () => {
