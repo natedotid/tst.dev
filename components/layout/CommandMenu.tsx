@@ -25,9 +25,11 @@ export function CommandMenu({
   const [query, setQuery] = useState("");
   // Element that held focus before the palette opened, so it can be restored on close.
   const lastFocus = useRef<HTMLElement | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (open) {
       lastFocus.current = (document.activeElement as HTMLElement | null) ?? null;
+      inputRef.current?.focus();
     } else if (lastFocus.current) {
       lastFocus.current.focus();
       lastFocus.current = null;
@@ -77,13 +79,14 @@ export function CommandMenu({
           } else if (e.key === "Tab") {
             // Only the search input is tabbable inside the dialog; keep focus in it.
             e.preventDefault();
-            (document.querySelector("[cmdk-input]") as HTMLInputElement | null)?.focus();
+            inputRef.current?.focus();
           }
         }}
       >
         <div className="flex items-center gap-2.5 border-b border-border-subtle px-4">
           <Search size={14} className="shrink-0 text-muted" />
           <CommandInput
+            ref={inputRef}
             value={query}
             onValueChange={setQuery}
             placeholder="Search tools"
