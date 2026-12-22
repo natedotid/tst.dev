@@ -225,6 +225,24 @@ async function run(engine) {
     }
   });
 
+  await scenario("pages without Remember", async (page) => {
+    await page.goto(`${base}/reference/status/`);
+    await page.evaluate(() => {
+      for (const tool of ["scratchpad", "jwt", "cron"]) localStorage.setItem(`tst.dev/remember/${tool}`, "1");
+      localStorage.setItem("tst.dev/input/scratchpad:input", "old");
+      localStorage.setItem("tst.dev/input/jwt:token", "old");
+    });
+    await page.reload();
+    await page.waitForFunction(() => localStorage.length === 1);
+    const left = await page.evaluate(() => localStorage.key(0));
+    check("old saved text is deleted from any page", left === "tst.dev/remember/cron", left);
+    for (const path of ["", "jwt/", "generate/password/"]) {
+      await page.goto(`${base}/${path}`);
+      const buttons = await page.getByRole("button", { name: /^Remember/ }).count();
+      check(`/${path} doesn't offer to save`, buttons === 0, `${buttons} buttons`);
+    }
+  });
+
   await scenario("DKIM key", async (page) => {
     await page.goto(`${base}/email/dkim/`);
     await page.getByPlaceholder("example.com").fill("example.com");

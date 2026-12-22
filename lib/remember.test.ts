@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   clearInputsFor,
+  clearRetired,
   enableAction,
   inputKey,
   readFlag,
@@ -134,5 +135,27 @@ describe("enableAction", () => {
   it("persists when nothing is saved (e.g. after toggling off and on)", () => {
     expect(enableAction(null, false)).toBe("persist");
     expect(enableAction(null, true)).toBe("persist");
+  });
+});
+
+describe("pages without Remember any more", () => {
+  it("lose what they saved, and other tools keep theirs", () => {
+    const s = installWindow();
+    for (const [tool, field] of [
+      ["scratchpad", "input"],
+      ["jwt", "token"],
+      ["json", "input"],
+    ]) {
+      s.setItem(rememberKey(tool), "1");
+      s.setItem(inputKey(tool, field), "text");
+    }
+    clearRetired();
+    expect(s.length).toBe(2);
+    expect(readFlag("json")).toBe(true);
+    expect(readInput("json", "input")).toBe("text");
+  });
+
+  it("is fine without storage", () => {
+    expect(() => clearRetired()).not.toThrow();
   });
 });

@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { CodeMirrorEditor } from "@/components/editor/CodeMirrorEditor";
 import { Badge, CopyButton, ErrorBanner, Field, Panel } from "@/components/ui";
+import { useCarriedText } from "@/lib/carry";
 import { formatJson, parseJsonExact, stringifyExact } from "@/lib/json-text";
-import { useRememberedField } from "@/lib/remember";
 import { base64UrlDecode, formatLocal, relativeTime } from "@/lib/utils";
 
 interface JwtParse {
@@ -117,7 +117,7 @@ function ClaimRow({ k, v, now }: { k: string; v: unknown; now: number }) {
 }
 
 export function JwtTool() {
-  const [token, setToken] = useRememberedField("jwt", "token", "");
+  const [token, setToken] = useState(useCarriedText("jwt", "token") ?? "");
   const parsed = useMemo(() => parseJwt(token), [token]);
 
   // Tick only while a time claim (exp/iat/nbf) needs a live relative time.

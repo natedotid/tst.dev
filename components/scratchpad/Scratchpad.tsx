@@ -10,8 +10,7 @@ import { passwordHint } from "@/lib/entropy";
 import { cronstrueOptions, nextRuns, parseCron, toCronstrueExpression } from "@/lib/cron";
 import { stringifyExact } from "@/lib/json-text";
 import { cn, formatLocal, formatUtc, relativeTime } from "@/lib/utils";
-import { Badge, CodePreview, CopyButton, NetworkBadge, RememberToggle } from "@/components/ui";
-import { useRememberedField } from "@/lib/remember";
+import { Badge, CodePreview, CopyButton, NetworkBadge } from "@/components/ui";
 
 /** Ticking clock (1s) for relative-time displays; paused while `active` is false. */
 function useNow(active: boolean): number {
@@ -307,7 +306,7 @@ const DETECTED_TOOL: Partial<
 };
 
 export function Scratchpad() {
-  const [input, setInput] = useRememberedField("scratchpad", "input", "");
+  const [input, setInput] = useState("");
   // Coming back here means the last text either reached its tool or never will.
   useEffect(dropCarried, []);
   const detection = useMemo(() => detect(input), [input]);
@@ -337,9 +336,6 @@ export function Scratchpad() {
           aria-label="Text to identify"
           className="block min-h-[160px] w-full resize-y bg-transparent p-4 font-mono text-sm leading-relaxed text-foreground outline-none placeholder:text-faint"
         />
-      </div>
-      <div className="mt-2 flex justify-end">
-        <RememberToggle tool="scratchpad" />
       </div>
 
       {detection && (

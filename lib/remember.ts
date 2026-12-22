@@ -94,6 +94,14 @@ export function clearInputsFor(tool: string): void {
   }
 }
 
+/** Pages that had a Remember toggle once. Pasted tokens and passwords end up there, so it was removed. */
+const RETIRED = ["scratchpad", "jwt"];
+
+/** Delete what those pages saved, since the button that did it is gone. */
+export function clearRetired(): void {
+  for (const tool of RETIRED) writeFlag(tool, false);
+}
+
 /* ------------------------------ flag subscribers --------------------------- */
 
 type Listener = () => void;

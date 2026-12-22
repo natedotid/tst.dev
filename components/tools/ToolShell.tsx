@@ -14,7 +14,7 @@ export function ToolShell({
   title: string;
   description: string;
   route: string;
-  /** Opt into the per-tool "remember input" toggle. Off for tools without pasted input (e.g. UUID). */
+  /** Show the "remember input" toggle. Off for tools without pasted input (UUIDs) and for secrets (JWTs, passwords). */
   remember?: boolean;
   /** Right-aligned header action, shown when `remember` is off (the toggle occupies the slot otherwise). */
   aside?: ReactNode;

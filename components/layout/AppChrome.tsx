@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { clearRetired } from "@/lib/remember";
 import { Header } from "./Header";
 import { Footer } from "./Footer";
 import { CommandMenu } from "./CommandMenu";
@@ -14,6 +15,8 @@ import { ToolsMenu } from "./ToolsMenu";
 export function AppChrome({ children }: { children: ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+
+  useEffect(clearRetired, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

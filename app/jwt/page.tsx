@@ -15,6 +15,7 @@ export default function JwtPage() {
       title="JWT Inspector"
       description="Decodes the token’s header and claims. It doesn’t verify the signature."
       route="/jwt"
+      remember={false}
     >
       <JwtTool />
     </ToolShell>

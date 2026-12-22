@@ -39,7 +39,7 @@ The home page, the "All tools" menu and the Cmd+K / Ctrl+K search each list all 
 tst.dev is a static site. The tools run in your browser, and CloudFront access logging is off.
 
 - The Domain Inspector is the one tool that makes network requests. When you click, your browser sends the domain to the resolver you chose (Cloudflare by default, Google as an alternative, shown in the UI) and, for certificates, to crt.sh's public certificate-transparency index. The optional DKIM selector check uses the same resolver.
-- The only storage is the opt-in Remember feature: when it is on for a tool, that tool saves its inputs to `localStorage`, and turning it off deletes them. The password tool has no Remember at all, so generated secrets are not persisted.
+- The only storage is the opt-in Remember feature: when it is on for a tool, that tool saves its inputs to `localStorage`, and turning it off deletes them. The home page, the JWT Inspector and the password tool don't have it, because secrets get pasted there.
 - Pageview analytics are optional at build time: the Fathom script (cookieless) is included only when `NEXT_PUBLIC_FATHOM_SITE_ID` is set. It skips browsers that send Do Not Track, and the footer says it's there.
 
 The site sets no security headers; the CDN is the place to add them. Attach a response-headers policy that includes:
