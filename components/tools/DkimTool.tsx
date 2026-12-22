@@ -3,15 +3,15 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { CodePreview, ErrorBanner, Field, Panel, Button, CopyButton } from "@/components/ui";
-import { base64ChunkForTxt, formatDkimTxt, generateDkimKeyPair, type DkimRecord } from "@/lib/dkim-keygen";
+import { formatDkimTxt, generateDkimKeyPair, quoteTxtValue, type DkimRecord } from "@/lib/dkim-keygen";
 import { useRememberedField } from "@/lib/remember";
 
 type KeyBits = 2048 | 1024;
 
 interface Generated {
   record: DkimRecord;
-  /** The TXT value split into ≤255-octet quoted strings (zone-file form). */
-  chunked: string;
+  /** The whole TXT value as ≤255-octet quoted strings (zone-file form). */
+  quoted: string;
   privatePem: string;
   bits: KeyBits;
 }
@@ -50,7 +50,7 @@ export function DkimTool() {
     try {
       const kp = await generateDkimKeyPair(bits);
       const record = formatDkimTxt(selector, domain, kp.publicBase64);
-      setResult({ record, chunked: base64ChunkForTxt(kp.publicBase64), privatePem: kp.privatePem, bits });
+      setResult({ record, quoted: quoteTxtValue(record.txt), privatePem: kp.privatePem, bits });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -117,16 +117,27 @@ export function DkimTool() {
           <Panel title="Public key: DNS record" actions={<CopyButton text={result.record.txt} />}>
             <Field label="Record name">{result.record.name}</Field>
             <Field label="Record type" mono={false}>TXT</Field>
-            <p className="mt-3 mb-1.5 text-xs uppercase tracking-wider text-faint">
-              Value (wrapped for DNS; paste as-is)
-            </p>
-            <CodePreview text={result.chunked} />
+            <p className="mt-3 mb-1.5 text-[13px] text-muted">Value</p>
+            <CodePreview text={result.record.txt} />
+            <div className="mt-3 mb-1.5 flex items-center justify-between gap-2">
+              <p className="text-[13px] text-muted">
+                Value for a zone file, or a DNS host that asks for quoted strings
+              </p>
+              <CopyButton text={result.quoted} label="Copy quoted" />
+            </div>
+            <CodePreview text={result.quoted} />
             <p className="mt-3 text-[13px] leading-relaxed text-muted">
-              Then verify it published:{" "}
-              <a href="/dns/" className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent">
-                check {result.record.name} in the Domain Inspector
-              </a>
-              , or just send a test email and analyze its headers.
+              Once it’s published, look up {result.record.name.split("._domainkey.")[1]} in the{" "}
+              <a
+                href="/dns/"
+                target="_blank"
+                rel="noopener"
+                className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
+              >
+                Domain Inspector
+              </a>{" "}
+              (opens in a new tab, so the private key below stays here) and check the{" "}
+              <span className="font-mono">{result.record.name.split("._domainkey.")[0]}</span> selector.
             </p>
           </Panel>
 

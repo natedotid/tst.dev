@@ -6,9 +6,8 @@
  * and what OpenDKIM and major providers (GitHub, Microsoft, …) publish.
  * Web Crypto's `exportKey("spki")` produces exactly that, no assembly.
  *
- * Pure functions here are tested. The Web Crypto wrapper at the bottom is
- * browser-only and deliberately thin (untested, like the other fetch/crypto
- * wrappers in this codebase).
+ * Everything here is tested, key generation included: Web Crypto is global in
+ * Node 20+.
  *
  * Privacy: the keypair is generated and held only in the browser; the
  * private key is offered as a download and never stored.
@@ -47,15 +46,15 @@ export function formatDkimTxt(selector: string, domain: string, publicBase64: st
 }
 
 /**
- * Wrap Base64 for a DNS TXT record: character-strings are limited to 255
- * octets, so longer values are split into adjacent quoted strings
- * (zone-file form). Values ≤ 255 chars come back as a single quoted string.
+ * A whole TXT value in zone-file form: character-strings are limited to 255
+ * octets, so a longer value is split into quoted strings separated by a
+ * space. Resolvers join them again with nothing in between. DKIM values hold
+ * no quotes or backslashes, so nothing needs escaping.
  */
-export function base64ChunkForTxt(base64: string, maxChunk = 255): string {
-  const body = base64.replace(/\s+/g, "");
+export function quoteTxtValue(value: string, maxChunk = 255): string {
   const chunks: string[] = [];
-  for (let i = 0; i < body.length; i += maxChunk) chunks.push(body.slice(i, i + maxChunk));
-  return chunks.map((c) => `"${c}"`).join("");
+  for (let i = 0; i < value.length; i += maxChunk) chunks.push(value.slice(i, i + maxChunk));
+  return chunks.map((c) => `"${c}"`).join(" ");
 }
 
 /* ------------------------- byte-level Base64 helpers ------------------------- */
@@ -74,7 +73,7 @@ export function pemFromDer(der: ArrayBuffer, label: string): string {
   return `-----BEGIN ${label}-----\n${lines.join("\n")}\n-----END ${label}-----\n`;
 }
 
-/* ----------------------------- browser-only keygen ----------------------------- */
+/* ------------------------------- key generation ------------------------------- */
 
 /**
  * Generate an RSA DKIM keypair. 2048-bit (default) can take ~1–2 s in the
@@ -86,7 +85,8 @@ export async function generateDkimKeyPair(bits: 2048 | 1024): Promise<{ publicBa
       name: "RSASSA-PKCS1-v1_5",
       hash: bits === 2048 ? "SHA-256" : "SHA-1",
       modulusLength: bits,
-      publicExponent: new Uint8Array([1, 0, 0, 1]),
+      // 65537, big-endian. Chromium rejects anything other than 3 or 65537.
+      publicExponent: new Uint8Array([1, 0, 1]),
     },
     true,
     ["sign", "verify"],

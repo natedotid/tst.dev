@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { base64ChunkForTxt, formatDkimTxt, pemFromDer } from "./dkim-keygen";
+import { formatDkimTxt, generateDkimKeyPair, pemFromDer, quoteTxtValue } from "./dkim-keygen";
 import { parseDkimRecord } from "./dkim-records";
+import { joinTxtStrings } from "./doh";
 
-/* Fixture: a real 2048-bit RSA SubjectPublicKeyInfo generated with Web
-   Crypto's `exportKey("spki")`: the exact encoding `p=` records carry in
-   the wild (RFC 6376's own example, OpenDKIM, GitHub's live record).
-   396 base64 chars → 295 DER bytes. */
+/* Fixture: a 2048-bit RSA SubjectPublicKeyInfo with the usual 65537 exponent,
+   the encoding `p=` records carry. 392 base64 chars, 294 DER bytes. */
 const FIXTURE_P =
-  "MIIBIzANBgkqhkiG9w0BAQEFAAOCARAAMIIBCwKCAQEA+r4+7EBTKe1KUacSsq0MNIi4A8TxDubcMK24gFPALhimeIYmB0VV/AOmyVZd//4gpBfYik5HNYUPx+ASqfNypPFsZB1Q3NOQfdjAtRg6YxsM9oz+N7eMYKLY82Z+rD8p3U4i00cgG+vojWJu59i14BnNPGe6yff6w/koEJuLcqmB5+B7epbXc1nWuJmc9fmXoG9xwKzB/kTCzMzrIH4+oN37rKqVru4e3h5gKAMdKMAZIe5QkYYcS1GB9DcE0mu69wH16Kxospx4UJcV8RgoWJP2sY0CIQnT4nHWlDNnjOgkD406UkSP0Hrr0jtKWjZX8q2QL4JlzTgoX443iJQX+QIEAQAAAQ==";
+  "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAz8f91spnsxQjAfgNCZ24/ozuuTICvd+x2i0B6wjd94KYDu1Vlpve0YNlB/qHSYer2UaRrn2PjXvcLZ9qiErv0GMjAA8+0Q7+Vrz2JSYPGl4fNIPkaI0w0Z5Fe69gIiIz8UpdU2vfjXm/6pX1wn4wTbecWvDa8YJjFMuvoySSEXzCz+GF93/nTf9kJ6aoF0NgLziPqAuZP/C3i3yl6mUIg50MHhNCVArupI0x9pTg0mv/HwmM5siz/vhGGESVUYbuAHyS7e45glYdPGO0KiFbJ/OFbAjs299z8tgjq1Ua/4i+wa7rcnhok2pyJYJF582B5tjs8HsPix04LXHkGv9V0wIDAQAB";
 
 describe("formatDkimTxt", () => {
   it("builds the record name and TXT value", () => {
@@ -40,31 +39,36 @@ describe("formatDkimTxt", () => {
     const parsed = parseDkimRecord(txt);
     expect(parsed.error).toBeNull();
     expect(parsed.keyType).toBe("rsa");
-    expect(parsed.publicKeyBytes).toBe(295);
+    expect(parsed.publicKeyBytes).toBe(294);
     expect(parsed.keyBits).toBe(2048);
   });
 });
 
-describe("base64ChunkForTxt", () => {
-  it("wraps a 2048-bit key (396 chars) into two adjacent quoted strings", () => {
-    const out = base64ChunkForTxt(FIXTURE_P);
-    const unquoted = out.replace(/"/g, "");
-    expect(unquoted).toBe(FIXTURE_P);
+describe("quoteTxtValue", () => {
+  it("quotes the whole record, not just the key, in strings of at most 255", () => {
+    const { txt } = formatDkimTxt("default", "example.com", FIXTURE_P);
+    const out = quoteTxtValue(txt);
+    expect(out.startsWith('"v=DKIM1; k=rsa; p=')).toBe(true);
     const chunks = out.match(/"[^"]*"/g)!;
-    expect(chunks).toHaveLength(2);
-    expect(chunks[0].length - 2).toBe(255);
-    expect(chunks[1].length - 2).toBe(141);
-  });
-
-  it("returns a single quoted string for values ≤ 255 chars", () => {
-    expect(base64ChunkForTxt("abc")).toBe('"abc"');
-    expect(base64ChunkForTxt("A".repeat(255))).toBe(`"${"A".repeat(255)}"`);
+    expect(chunks.map((c) => c.length - 2)).toEqual([255, txt.length - 255]);
+    // What a resolver hands back is the record again.
+    expect(joinTxtStrings(out)).toBe(txt);
   });
 
   it("splits at the 255 boundary", () => {
-    const out = base64ChunkForTxt("A".repeat(256));
-    expect(out.replace(/"/g, "")).toBe("A".repeat(256));
-    expect(out).toBe(`"${"A".repeat(255)}""A"`);
+    expect(quoteTxtValue("A".repeat(255))).toBe(`"${"A".repeat(255)}"`);
+    expect(quoteTxtValue("A".repeat(256))).toBe(`"${"A".repeat(255)}" "A"`);
+  });
+});
+
+describe("generateDkimKeyPair", () => {
+  it("makes a 2048-bit key with exponent 65537 that the record parser reads back", async () => {
+    const { publicBase64, privatePem } = await generateDkimKeyPair(2048);
+    const spki = Uint8Array.from(atob(publicBase64), (c) => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey("spki", spki, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, true, ["verify"]);
+    expect((await crypto.subtle.exportKey("jwk", key)).e).toBe("AQAB");
+    expect(parseDkimRecord(formatDkimTxt("s1", "example.com", publicBase64).txt).keyBits).toBe(2048);
+    expect(privatePem).toMatch(/^-----BEGIN PRIVATE KEY-----/);
   });
 });
 
