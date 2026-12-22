@@ -8,7 +8,7 @@ import { ToolsMenu } from "./ToolsMenu";
 
 /**
  * Client chrome: sticky header, footer, the global ⌘K command palette, and
- * the hamburger tools menu. Open state for both lives here so the Header
+ * the "All tools" menu. Open state for both lives here so the Header
  * buttons can drive them.
  */
 export function AppChrome({ children }: { children: ReactNode }) {
@@ -31,6 +31,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
       <Header
         onOpenCommand={() => setPaletteOpen(true)}
         onOpenTools={() => setToolsMenuOpen((open) => !open)}
+        toolsOpen={toolsMenuOpen}
       />
       <main className="min-h-0 flex-1">{children}</main>
       <Footer />

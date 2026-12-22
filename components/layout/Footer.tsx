@@ -5,7 +5,7 @@ const hasAnalytics = Boolean(process.env.NEXT_PUBLIC_FATHOM_SITE_ID);
 export function Footer() {
   return (
     <footer className="mt-auto border-t border-border-subtle">
-      <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-2 px-4 py-5 text-[13px] text-faint sm:flex-row sm:px-6">
+      <div className="mx-auto flex w-full max-w-5xl flex-col items-center justify-between gap-2 px-4 py-5 text-[13px] text-muted sm:flex-row sm:px-6">
         <span>
           No cookies.
           {hasAnalytics && (

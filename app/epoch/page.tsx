@@ -13,7 +13,7 @@ export default function EpochPage() {
   return (
     <ToolShell
       title="Epoch Converter"
-      description="Convert between Unix timestamps (seconds or milliseconds), UTC, local time, and relative phrasing, with a live clock."
+      description="Converts Unix timestamps to dates and back. The number of digits decides whether it’s seconds, milliseconds, microseconds or nanoseconds."
       route="/epoch"
     >
       <EpochTool />

@@ -13,7 +13,7 @@ export default function EmailHeadersPage() {
   return (
     <ToolShell
       title="Email Header Analyzer"
-      description="Paste a message's raw headers to see its SPF, DKIM, and DMARC verdicts, the hop-by-hop delivery path, and any flags worth investigating."
+      description="Shows whether a message passed SPF, DKIM and DMARC, and how long each server took to pass it on."
       route="/email/headers"
     >
       <EmailHeaderTool />

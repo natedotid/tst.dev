@@ -50,7 +50,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-xs",
         tone === "neutral" && "border-border bg-elevated text-muted",
         tone === "success" && "border-success/30 bg-success/10 text-success",
         tone === "danger" && "border-danger/30 bg-danger/10 text-danger",
@@ -74,20 +74,6 @@ export function NetworkBadge() {
       title="Looks up the domain you enter with public DNS and certificate services, from your browser, when you click."
     >
       <Badge tone="neutral">uses network</Badge>
-    </span>
-  );
-}
-
-/** Monospace chip showing a short route, e.g. `tst.dev/jwt`. */
-export function RouteBadge({ route, className }: { route: string; className?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded border border-border bg-elevated px-1.5 py-0.5 font-mono text-xs text-info",
-        className,
-      )}
-    >
-      {route}
     </span>
   );
 }
@@ -142,22 +128,25 @@ export function Panel({
   children,
   className,
   bodyClassName,
+  flush = false,
 }: {
   title?: string;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
   bodyClassName?: string;
+  /** No padding: the child (an editor) fills the panel edge to edge. */
+  flush?: boolean;
 }) {
   return (
     <section className={cn("flex flex-col overflow-hidden rounded-lg border border-border bg-surface", className)}>
       {(title || actions) && (
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-3 py-2">
-          <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{title}</h2>
+          <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
           <div className="flex items-center gap-1.5">{actions}</div>
         </header>
       )}
-      <div className={cn("min-h-0 flex-1 p-3", bodyClassName)}>{children}</div>
+      <div className={cn("min-h-0 flex-1", flush ? "flex flex-col" : "p-3", bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -195,12 +184,12 @@ export function ErrorBanner({ children, className }: { children: ReactNode; clas
 
 /* ----------------------------------- Field --------------------------------- */
 
-/** Label/value row used in output panels. Values use the info pastel so data pops. */
+/** Label/value row used in output panels. */
 export function Field({ label, children, mono = true }: { label: string; children: ReactNode; mono?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle py-2 last:border-0">
       <span className="shrink-0 text-[13px] text-muted">{label}</span>
-      <span className={cn("min-w-0 break-all text-right text-[13px] text-info", mono && "font-mono")}>{children}</span>
+      <span className={cn("min-w-0 break-all text-right text-[13px] text-foreground", mono && "font-mono")}>{children}</span>
     </div>
   );
 }
@@ -221,8 +210,8 @@ export function RememberToggle({ tool, className }: { tool: string; className?: 
       aria-pressed={enabled}
       title={
         enabled
-          ? "This tool’s input is saved in this browser (localStorage). Turn off to stop saving and delete what’s stored."
-          : "Remember this tool’s input in this browser (localStorage). Off by default. Nothing is saved until you turn it on."
+          ? "Your input here is saved in this browser. Turn this off to delete it."
+          : "Keep your input here in this browser between visits."
       }
       className={cn(
         "inline-flex h-7 select-none items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-[13px] font-medium transition-colors duration-150",
@@ -244,23 +233,20 @@ export function RememberToggle({ tool, className }: { tool: string; className?: 
 export function PageHeader({
   title,
   description,
-  route,
   aside,
 }: {
   title: string;
   description: string;
-  route: string;
   /** Right-aligned action slot on the title row (e.g. RememberToggle). */
   aside?: ReactNode;
 }) {
   return (
     <div className="mb-6">
       <div className="mb-2 flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        <RouteBadge route={`tst.dev${route}`} />
+        <h1 className="font-mono text-xl font-semibold">{title}</h1>
         {aside && <div className="ml-auto">{aside}</div>}
       </div>
-      <p className="max-w-2xl text-sm text-muted">{description}</p>
+      <p className="max-w-2xl text-[15px] leading-relaxed text-muted">{description}</p>
     </div>
   );
 }

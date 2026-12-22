@@ -14,8 +14,8 @@ export const metadata: Metadata = {
 
 export default function IpRemoved() {
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-24 text-center sm:px-6">
-      <p className="text-sm uppercase tracking-wider text-faint">This page has been removed</p>
+    <main className="mx-auto w-full max-w-5xl px-4 py-24 text-center sm:px-6">
+      <p className="text-sm text-muted">This page has been removed</p>
       <h1 className="mt-3 text-2xl font-semibold">IP &amp; Subnet</h1>
       <p className="mt-2 text-sm text-muted">
         The IP &amp; Subnet tool has been retired. The remaining tools are on the home page.{" "}

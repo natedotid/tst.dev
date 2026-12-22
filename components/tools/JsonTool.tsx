@@ -87,7 +87,7 @@ export function JsonTool() {
             return {
               ...empty,
               output: jsonArrayItems(trimmed).join("\n"),
-              stats: `JSON array → ${data.length} record${data.length === 1 ? "" : "s"}`,
+              stats: `${data.length} record${data.length === 1 ? "" : "s"}`,
             };
           }
         } catch {
@@ -98,7 +98,7 @@ export function JsonTool() {
       const output = parsed.lines.map((l) => (l.ok ? formatJson(l.text, 0) : l.text)).join("\n");
       const keys =
         parsed.keyUnion.length > 0
-          ? ` · keys: ${parsed.keyUnion.slice(0, 10).join(", ")}${
+          ? `, keys: ${parsed.keyUnion.slice(0, 10).join(", ")}${
               parsed.keyUnion.length > 10 ? ` … +${parsed.keyUnion.length - 10} more` : ""
             }`
           : "";
@@ -110,7 +110,7 @@ export function JsonTool() {
             : null,
         errorLines: parsed.lines.filter((l) => !l.ok).map((l) => l.lineNo),
         output,
-        stats: `${parsed.lines.length} line${parsed.lines.length === 1 ? "" : "s"} · ${parsed.okCount} valid${keys}`,
+        stats: `${parsed.lines.length} line${parsed.lines.length === 1 ? "" : "s"}, ${parsed.okCount} valid${keys}`,
       };
     }
 
@@ -149,7 +149,7 @@ export function JsonTool() {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <CopyButton text={result.output} label="Copy Output" variant="secondary" size="md" />
+          <CopyButton text={result.output} label="Copy output" variant="secondary" size="md" />
           <Button
             variant="ghost"
             onClick={() => {
@@ -174,7 +174,7 @@ export function JsonTool() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Input" bodyClassName="p-0 flex flex-col">
+        <Panel title="Input" flush>
           <CodeMirrorEditor
             value={input}
             onChange={setInput}
@@ -186,7 +186,7 @@ export function JsonTool() {
           />
         </Panel>
 
-        <Panel title={`Output · ${MODES.find((m) => m.id === mode)?.label}`} bodyClassName="p-0 flex flex-col">
+        <Panel title="Output" flush>
           <CodeMirrorEditor
             value={result.output}
             readOnly

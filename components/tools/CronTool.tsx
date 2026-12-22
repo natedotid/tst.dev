@@ -61,11 +61,10 @@ export function CronTool() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-border bg-surface px-3 transition-colors focus-within:border-accent/40">
-          <span aria-hidden className="select-none font-mono text-[13px] text-faint">$ crontab</span>
           <input
             value={expression}
             onChange={(e) => setExpression(e.target.value)}
-            placeholder="*/15 * * * *  (5 or 6 fields)"
+            placeholder="*/15 * * * *"
             spellCheck={false}
             aria-label="Cron expression"
             className="h-9 min-w-0 flex-1 bg-transparent font-mono text-sm text-foreground outline-none placeholder:text-faint"
@@ -81,7 +80,7 @@ export function CronTool() {
 
       {isSixField && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-xs text-faint">6-field format</span>
+          <span className="mr-1 text-[13px] text-muted">Read as</span>
           {FORMAT_OPTIONS.map((f) => (
             <button
               key={f.id}
@@ -107,11 +106,7 @@ export function CronTool() {
       {!parsed.ok && parsed.unsupported && (
         <Panel title="Schedule">
           {sentence && (
-            <p className="text-[15px]">
-              <span className="text-faint">“</span>
-              {sentence}
-              <span className="text-faint">”</span>
-            </p>
+            <p className="text-[15px]">{sentence}</p>
           )}
           <p className="mt-3 text-[13px] leading-relaxed text-faint">
             This expression uses Quartz extensions (L, W or #). Next runs aren’t available for them.
@@ -124,20 +119,16 @@ export function CronTool() {
           <Panel title="Schedule">
             <div className="flex flex-wrap items-center gap-2">
               {parsed.fields.sixFieldFormat === "seconds" && (
-                <Badge tone="neutral">6-field · seconds first</Badge>
+                <Badge tone="neutral">seconds first</Badge>
               )}
               {parsed.fields.sixFieldFormat === "year" && (
-                <Badge tone="neutral">6-field · year last (AWS)</Badge>
+                <Badge tone="neutral">year last (AWS)</Badge>
               )}
               {sentence ? (
-                <p className="text-[15px]">
-                  <span className="text-faint">“</span>
-                  {sentence}
-                  <span className="text-faint">”</span>
-                </p>
+                <p className="text-[15px]">{sentence}</p>
               ) : (
                 <p className="text-sm text-muted">
-                  Structurally valid, but this schedule can’t be described in plain English.
+                  This is valid, but there’s no description for it.
                 </p>
               )}
             </div>
@@ -145,7 +136,7 @@ export function CronTool() {
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
               {parsed.parts.map((part, i) => (
                 <div key={i} className="rounded-md border border-border-subtle bg-background/40 px-3 py-2">
-                  <div className="text-xs uppercase tracking-wider text-faint">
+                  <div className="text-[13px] text-muted">
                     {parsed.fields.sixFieldFormat === "year"
                       ? FIELD_LABELS_6Y[i]
                       : (parsed.parts.length === 6 ? FIELD_LABELS_6S : FIELD_LABELS_5)[i]}
@@ -169,15 +160,14 @@ export function CronTool() {
               <p className="py-4 text-center font-mono text-[13px] text-faint">computing…</p>
             ) : runs.length === 0 ? (
               <p className="py-4 text-center text-[13px] text-faint">
-                No execution found within the search horizon. The schedule is impossible (e.g. Feb 30) or recurs
-                only very rarely.
+                No run found. The date may not exist (like February 30), or it may be very far away.
               </p>
             ) : (
-              <div className="space-y-1.5">
+              <div>
                 {runs.map((run, i) => (
                   <div
                     key={i}
-                    className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 rounded-md border border-border-subtle bg-background/40 px-3 py-2 font-mono text-[13px]"
+                    className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-b border-border-subtle py-2 font-mono text-[13px] first:pt-0 last:border-0 last:pb-0"
                   >
                     <span className="w-4 text-right text-faint">{i + 1}</span>
                     <span className="text-foreground">{formatLocal(run)}</span>
@@ -192,8 +182,8 @@ export function CronTool() {
 
       {!hasInput && (
         <p className="text-[13px] text-faint">
-          Enter a 5-field cron expression, or 6 fields with seconds first (Quartz, Spring) or year
-          last (AWS EventBridge).
+          For example, <span className="font-mono">*/15 9-17 * * MON-FRI</span> is every 15 minutes during office
+          hours.
         </p>
       )}
     </div>

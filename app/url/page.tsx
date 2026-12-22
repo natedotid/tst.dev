@@ -13,7 +13,7 @@ export default function UrlPage() {
   return (
     <ToolShell
       title="URL Inspector"
-      description="Inspect a URL's protocol, host, path, and query parameters, or percent-encode and decode URLs, query strings, and plain text."
+      description="Splits a URL into its parts and query parameters, or percent-encodes and decodes."
       route="/url"
     >
       <UrlTool />

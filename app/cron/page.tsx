@@ -13,7 +13,7 @@ export default function CronPage() {
   return (
     <ToolShell
       title="Cron Explainer"
-      description="Enter a 5- or 6-field cron expression to get a plain-English schedule, a per-field breakdown, and the next 5 execution times."
+      description="Takes 5 fields (Unix), 6 with seconds first (Quartz, Spring), or 6 with the year last (AWS EventBridge)."
       route="/cron"
     >
       <CronTool />

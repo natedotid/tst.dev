@@ -22,11 +22,10 @@ export function ToolShell({
 }) {
   const slug = route.replace(/^\/+/, "").replace(/\/+$/, "");
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
         title={title}
         description={description}
-        route={route}
         aside={remember ? <RememberToggle tool={slug} /> : aside}
       />
       {children}

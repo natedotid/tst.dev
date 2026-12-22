@@ -208,7 +208,7 @@ export function DnsTool() {
   return (
     <div className="space-y-4">
       {/* ------------------------------- Controls ------------------------------- */}
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-56 flex-1 overflow-hidden rounded-md border border-border bg-surface focus-within:border-accent/40">
           <input
             type="text"
@@ -238,7 +238,7 @@ export function DnsTool() {
           </select>
         </label>
         <Button variant="primary" onClick={handleLookup} disabled={looking}>
-          {looking ? "Looking up…" : "Lookup"}
+          {looking ? "Looking up…" : "Look up"}
         </Button>
       </div>
 
@@ -249,7 +249,7 @@ export function DnsTool() {
           onChange={(e) => setCompare(e.target.checked)}
           className="h-3.5 w-3.5 accent-accent"
         />
-        Compare against the other resolver
+        Compare with the other resolver
       </label>
 
       {lookupError && <ErrorBanner>{lookupError}</ErrorBanner>}
@@ -296,7 +296,7 @@ export function DnsTool() {
 function RecordsPanel({ lookup }: { lookup: LookupState }) {
   return (
     <Panel
-      title={`Records · ${lookup.domain} · ${resolverLabel(lookup.resolver)}`}
+      title={`${lookup.domain}, from ${resolverLabel(lookup.resolver)}`}
     >
       <div className="space-y-0.5">
         {RECORD_TYPES.map((t) => (
@@ -386,7 +386,7 @@ function EmailAuthPanel({
                 )}
               </Field>
               {email.spf.unknownTokens.length > 0 && (
-                <p className="text-[12px] text-warning">
+                <p className="text-[13px] text-warning">
                   Unrecognized: {email.spf.unknownTokens.join(", ")}
                 </p>
               )}
@@ -417,7 +417,7 @@ function EmailAuthPanel({
                 ))}
               </ul>
               {email.dmarc.unknownTags.length > 0 && (
-                <p className="text-[12px] text-warning">Unrecognized tags: {email.dmarc.unknownTags.join(", ")}</p>
+                <p className="text-[13px] text-warning">Unrecognized tags: {email.dmarc.unknownTags.join(", ")}</p>
               )}
             </div>
           ) : (
@@ -480,7 +480,7 @@ function EmailAuthPanel({
                 ))}
               </ul>
               {dkimParsed && dkimParsed.unknownTags.length > 0 && (
-                <p className="text-[12px] text-warning">Unrecognized tags: {dkimParsed.unknownTags.join(", ")}</p>
+                <p className="text-[13px] text-warning">Unrecognized tags: {dkimParsed.unknownTags.join(", ")}</p>
               )}
             </div>
           ) : (
@@ -531,7 +531,7 @@ function ResolversPanel({ lookup }: { lookup: LookupState }) {
   const primary = lookup.resolver;
   const other = lookup.secondary.resolver;
   return (
-    <Panel title={`Resolvers · ${resolverLabel(primary)} vs ${resolverLabel(other)}`}>
+    <Panel title={`${resolverLabel(primary)} compared with ${resolverLabel(other)}`}>
       <div className="space-y-0.5">
         {RECORD_TYPES.map((t) => {
           const a = lookup.records[t];
@@ -552,9 +552,9 @@ function ResolversPanel({ lookup }: { lookup: LookupState }) {
                     Can’t compare: the lookup through {failed.join(" and ")} failed.
                   </span>
                 ) : diff.match ? (
-                  <span className="text-[12px] text-success">identical</span>
+                  <span className="text-[13px] text-success">identical</span>
                 ) : (
-                  <span className="text-[12px] text-warning">
+                  <span className="text-[13px] text-warning">
                     {diff.added.length > 0 && `+${diff.added.length}`}
                     {diff.added.length > 0 && diff.removed.length > 0 && " "}
                     {diff.removed.length > 0 && `−${diff.removed.length}`}
@@ -627,14 +627,14 @@ function CertificatesPanel({
           ) : (
             <>
               {certs.parse.certs.length > 200 && (
-                <p className="text-[12px] text-faint">
+                <p className="text-[13px] text-faint">
                   Showing the 200 newest of {certs.parse.certs.length} certificates.
                 </p>
               )}
               <div className="overflow-x-auto rounded-md border border-border-subtle">
                 <table className="w-full text-left text-[13px]">
                   <thead>
-                    <tr className="border-b border-border-subtle text-[11px] uppercase tracking-wider text-faint">
+                    <tr className="border-b border-border-subtle text-[13px] text-muted">
                       <th className="px-3 py-2 font-medium">Common name</th>
                       <th className="px-3 py-2 font-medium">Issuer</th>
                       <th className="px-3 py-2 font-medium">Valid until</th>
@@ -660,8 +660,8 @@ function CertificatesPanel({
               </div>
               {certs.parse.subdomains.length > 0 && (
                 <div>
-                  <p className="mb-1.5 text-[12px] uppercase tracking-wider text-faint">
-                    Discovered subdomains
+                  <p className="mb-1.5 text-[13px] text-muted">
+                    Subdomains in these certificates
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {certs.parse.subdomains.map((s) => (
@@ -686,7 +686,7 @@ function PrivacyNote() {
   return (
     <p className="max-w-2xl text-[13px] leading-relaxed text-muted">
       Your browser sends the domain straight to the resolver you pick, Cloudflare or Google, when you click
-      Lookup. The DKIM check uses the same resolver. Certificates come from crt.sh, and only when you ask
+      Look up. The DKIM check uses the same resolver. Certificates come from crt.sh, and only when you ask
       for them.
     </p>
   );

@@ -148,7 +148,7 @@ describe("passwordHint", () => {
     expect(hint).not.toBeNull();
     expect(hint?.candidate).toBe("Tr0ub4dour&");
     expect(hint?.bits).toBe(72.3);
-    expect(hint?.guessTime).toBe("9.2 thousand years");
+    expect(hint?.guess).toBe("would take 9.2 thousand years to guess");
   });
 
   it("trims the candidate", () => {

@@ -21,7 +21,7 @@ function uuidv4(): string {
 function IdRow({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-background/40 px-3 py-1.5">
+    <div className="flex items-center justify-between gap-2 border-b border-border-subtle py-1 last:border-0">
       <span className="min-w-0 break-all font-mono text-[13px]">{id}</span>
       <button
         type="button"
@@ -92,9 +92,9 @@ export function UuidTool() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel
-          title={`UUID v4 · ${uuids.length}`}
-          actions={<CopyButton text={uuids.join("\n")} label="Copy All" />}
-          bodyClassName="space-y-1.5"
+          title="UUIDs"
+          actions={<CopyButton text={uuids.join("\n")} label="Copy all" />}
+          
         >
           {uuids.map((id) => (
             <IdRow key={id} id={id} />
@@ -102,9 +102,9 @@ export function UuidTool() {
         </Panel>
 
         <Panel
-          title={`ULID · ${ulids.length}`}
-          actions={<CopyButton text={ulids.join("\n")} label="Copy All" />}
-          bodyClassName="space-y-1.5"
+          title="ULIDs"
+          actions={<CopyButton text={ulids.join("\n")} label="Copy all" />}
+          
         >
           {ulids.map((id) => (
             <IdRow key={id} id={id} />
@@ -113,8 +113,8 @@ export function UuidTool() {
       </div>
 
       <p className="text-[13px] text-faint">
-        UUIDs use <span className="font-mono">crypto.randomUUID()</span>, and ULIDs follow the ULID spec, which sorts by
-        creation time.
+        Made in your browser with <span className="font-mono">crypto.randomUUID()</span> and{" "}
+        <span className="font-mono">crypto.getRandomValues()</span>.
       </p>
     </div>
   );

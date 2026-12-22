@@ -185,13 +185,19 @@ export function crackTime(bits: number, guessesPerSecond = 1e10): string {
   return "longer than the age of the universe";
 }
 
+/** crackTime as the end of a sentence: "would take 3 days to guess". */
+export function guessPhrase(bits: number): string {
+  const time = crackTime(bits);
+  return time === "instantly" ? "can be guessed instantly" : `would take ${time} to guess`;
+}
+
 export interface PasswordHint {
   /** The trimmed candidate. */
   candidate: string;
   /** Estimated entropy in bits. */
   bits: number;
-  /** Humanized guess time at the default 10 billion guesses/second. */
-  guessTime: string;
+  /** "would take … to guess", at the default 10 billion guesses/second. */
+  guess: string;
   /** Penalties that were applied (see {@link estimateEntropy}). */
   notes: string[];
 }
@@ -208,7 +214,7 @@ export function passwordHint(input: string): PasswordHint | null {
   if (candidate.includes("\n") || candidate.includes("\r")) return null;
   if (charClasses(candidate).length < 2) return null;
   const est = estimateEntropy(candidate);
-  return { candidate, bits: est.bits, guessTime: crackTime(est.bits), notes: est.notes };
+  return { candidate, bits: est.bits, guess: guessPhrase(est.bits), notes: est.notes };
 }
 
 export interface RandomPasswordClasses {

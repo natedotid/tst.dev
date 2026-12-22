@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Command, Menu, Search } from "lucide-react";
+import { Command, Search } from "lucide-react";
 
 const noopSubscribe = () => () => {};
 const isMacSnapshot = () =>
@@ -17,14 +17,16 @@ function useIsMac(): boolean {
 export function Header({
   onOpenCommand,
   onOpenTools,
+  toolsOpen,
 }: {
   onOpenCommand: () => void;
   onOpenTools: () => void;
+  toolsOpen: boolean;
 }) {
   const isMac = useIsMac();
   return (
-    <header className="sticky top-0 z-40 border-b border-border-subtle bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
+    <header className="sticky top-0 z-40 border-b border-border-subtle bg-background">
+      <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5" aria-label="tst.dev home">
           {/* public/logo.svg is the canonical mark (icon-only, 16:13); w-auto
               keeps its aspect at a fixed 36px height. */}
@@ -40,15 +42,16 @@ export function Header({
             onClick={onOpenTools}
             data-tools-menu-trigger
             aria-haspopup="menu"
-            aria-label="Browse tools"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-elevated text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            aria-expanded={toolsOpen}
+            className="inline-flex h-9 items-center rounded-md px-3 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
-            <Menu size={15} />
+            All tools
           </button>
           <button
             type="button"
             onClick={onOpenCommand}
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-elevated px-3 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            aria-label="Search tools"
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <Search size={14} />
             <span className="hidden sm:inline">Search</span>

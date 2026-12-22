@@ -113,7 +113,7 @@ export function CsvTool() {
                 direction === d ? "bg-elevated text-foreground" : "bg-transparent text-muted hover:text-foreground",
               )}
             >
-              {d === "to-json" ? "CSV → JSON" : "JSON → CSV"}
+              {d === "to-json" ? "CSV to JSON" : "JSON to CSV"}
             </button>
           ))}
         </div>
@@ -157,7 +157,7 @@ export function CsvTool() {
         )}
 
         <div className="ml-auto flex items-center gap-2">
-          <CopyButton text={result.output} label="Copy Output" variant="secondary" size="md" />
+          <CopyButton text={result.output} label="Copy output" variant="secondary" size="md" />
           <Button variant="ghost" onClick={clearActive}>
             Clear
           </Button>
@@ -174,7 +174,7 @@ export function CsvTool() {
       {result.note && <p className="text-[13px] text-warning">{result.note}</p>}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title={direction === "to-json" ? "Input" : "Input (JSON)"} bodyClassName="p-0 flex flex-col">
+        <Panel title={direction === "to-json" ? "Input" : "Input (JSON)"} flush>
           <CodeMirrorEditor
             value={activeInput}
             onChange={direction === "to-json" ? setInput : setJsonInput}
@@ -192,13 +192,13 @@ export function CsvTool() {
           title={
             direction === "to-json"
               ? result.count
-                ? `Output · ${result.count} ${header ? "objects" : "rows"}`
+                ? `Output (${result.count} ${header ? "objects" : "rows"})`
                 : "Output"
               : result.count
-                ? `Output · ${result.count} rows`
+                ? `Output (${result.count} rows)`
                 : "Output"
           }
-          bodyClassName="p-0 flex flex-col"
+          flush
         >
           <CodeMirrorEditor
             value={result.output}

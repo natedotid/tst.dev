@@ -1,59 +1,41 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { SmartScratchpad } from "@/components/scratchpad/SmartScratchpad";
-import { TOOLS } from "@/lib/tools";
-import { RouteBadge } from "@/components/ui";
+import { Scratchpad } from "@/components/scratchpad/Scratchpad";
+import { ToolList } from "@/components/ToolList";
+import { SECTIONS } from "@/lib/sections";
+import { SITE_TOOLS, TOOLS } from "@/lib/tools";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
+const headingClass = "mb-2 text-sm font-semibold text-foreground";
+
 export default function Home() {
+  const homeTools = SITE_TOOLS.slice(0, TOOLS.length);
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-      {/* Hero */}
-      <section className="mb-10 text-center">
-        <h1 className="mx-auto max-w-xl text-xl font-medium leading-relaxed">
-          Simple, client-side developer tools.
-        </h1>
-        <p className="mx-auto mt-3 max-w-xl text-lg font-medium leading-relaxed text-muted">
-          Paste text below for auto-detection and preview, or jump right to a specific tool.
-        </p>
-      </section>
+    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+      <h1 className="font-mono text-xl font-semibold">Paste something to see what it is</h1>
+      <p className="mt-2 mb-5 max-w-2xl text-[15px] leading-relaxed text-muted">
+        It recognizes JWTs, JSON, timestamps, cron, URLs, email headers, domains, Base64, Base32 and hex. The
+        check runs in your browser.
+      </p>
 
-      {/* Smart Scratchpad omnibox */}
-      <section className="mx-auto mb-16 max-w-3xl">
-        <SmartScratchpad />
-      </section>
+      <Scratchpad />
 
-      {/* Tool grid: the whole paste-and-transform family; everything else
-          lives in a section (DNS, email, generate, reference). */}
-      <section>
-        <h2 className="mb-4 text-xs font-medium uppercase tracking-wider text-faint">Tools</h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {TOOLS.map((tool) => {
-            const Icon = tool.icon;
-            return (
-              <Link
-                key={tool.slug}
-                href={`/${tool.slug}/`}
-                className="group flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 transition-colors hover:border-accent/40 hover:bg-elevated"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-elevated text-muted transition-colors group-hover:text-accent">
-                    <Icon size={15} />
-                  </span>
-                  <RouteBadge route={`/${tool.slug}`} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-medium text-foreground">{tool.name}</h3>
-                  <p className="mt-1 text-[13px] leading-relaxed text-muted">{tool.description}</p>
-                </div>
-              </Link>
-            );
-          })}
+      <div className="mt-12 grid gap-x-12 gap-y-10 md:grid-cols-2">
+        <section>
+          <h2 className={headingClass}>Text and data</h2>
+          <ToolList tools={homeTools} />
+        </section>
+        <div className="space-y-8">
+          {SECTIONS.map((section) => (
+            <section key={section.slug}>
+              <h2 className={headingClass}>{section.name}</h2>
+              <ToolList tools={section.tools} />
+            </section>
+          ))}
         </div>
-      </section>
+      </div>
     </div>
   );
 }

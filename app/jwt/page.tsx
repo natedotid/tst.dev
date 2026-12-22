@@ -13,7 +13,7 @@ export default function JwtPage() {
   return (
     <ToolShell
       title="JWT Inspector"
-      description="Decode a token and inspect its header, payload, and claims. Expiry status updates live."
+      description="Decodes the token’s header and claims. It doesn’t verify the signature."
       route="/jwt"
     >
       <JwtTool />

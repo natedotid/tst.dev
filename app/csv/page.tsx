@@ -4,7 +4,7 @@ import { CsvTool } from "@/components/tools/CsvTool";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/csv/" },
-  title: "CSV ↔ JSON",
+  title: "CSV and JSON",
   description:
     "Convert between CSV and JSON with automatic delimiter detection, quoted fields, header mapping, and RFC 4180 output.",
 };
@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 export default function CsvPage() {
   return (
     <ToolShell
-      title="CSV ↔ JSON"
-      description="Paste CSV to get a JSON array of objects, or paste JSON to get RFC 4180 CSV. Handles quoted fields, embedded commas and newlines, and auto-detects the delimiter."
+      title="CSV and JSON"
+      description="Converts CSV to JSON and JSON to CSV. The delimiter is detected, or you can set it."
       route="/csv"
     >
       <CsvTool />

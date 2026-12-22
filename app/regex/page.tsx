@@ -13,7 +13,7 @@ export default function RegexPage() {
   return (
     <ToolShell
       title="Regex Tester"
-      description="Build a pattern, toggle flags, and watch matches highlight in real time. Capture groups are listed for every match."
+      description="Runs JavaScript regular expressions. Each match is listed with its groups."
       route="/regex"
     >
       <RegexTool />

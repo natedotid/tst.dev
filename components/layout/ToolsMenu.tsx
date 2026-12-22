@@ -15,7 +15,7 @@ interface Group {
 }
 
 /**
- * Hamburger "browse" menu: grouped index of every tool on the site.
+ * The header's "All tools" menu: grouped index of every tool on the site.
  * Home tools (the paste-and-transform family) first, then the path-grouped
  * sections (DNS, email, …). Fast search stays the ⌘K palette; this is for
  * looking around.
@@ -39,6 +39,11 @@ export function ToolsMenu({ open, onOpenChange }: { open: boolean; onOpenChange:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // Move focus into the menu, so the keyboard can reach it right away.
+  useEffect(() => {
+    if (open) panelRef.current?.querySelector("a")?.focus();
+  }, [open]);
+
   // Close on Escape; return focus to the trigger if focus was inside the menu.
   useEffect(() => {
     if (!open) return;
@@ -58,7 +63,7 @@ export function ToolsMenu({ open, onOpenChange }: { open: boolean; onOpenChange:
 
   const groups: Group[] = [
     {
-      label: "Home tools",
+      label: "Text and data",
       items: TOOLS.map((t) => ({
         key: t.slug,
         name: t.name,
@@ -83,7 +88,7 @@ export function ToolsMenu({ open, onOpenChange }: { open: boolean; onOpenChange:
       ref={panelRef}
       role="menu"
       aria-label="Browse tools"
-      className="fixed right-4 top-16 z-50 max-h-[calc(100vh-5rem)] w-72 overflow-y-auto rounded-xl border border-border bg-overlay py-1 shadow-[0_16px_64px_rgba(0,0,0,0.6)]"
+      className="fixed right-4 top-16 z-50 max-h-[calc(100vh-5rem)] w-72 overflow-y-auto rounded-lg border border-border bg-overlay py-1 shadow-lg"
     >
       {groups.map((group) => (
         <GroupBlock key={group.label} label={group.label}>
@@ -95,14 +100,13 @@ export function ToolsMenu({ open, onOpenChange }: { open: boolean; onOpenChange:
                 href={`/${item.path}/`}
                 role="menuitem"
                 onClick={() => onOpenChange(false)}
-                className="group flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm text-muted transition-colors hover:bg-elevated hover:text-foreground"
+                className="group flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-1.5 text-sm text-muted transition-colors hover:bg-elevated hover:text-foreground"
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <Icon size={15} className="shrink-0 text-faint group-hover:text-accent" />
-                  <span className="truncate font-medium">{item.name}</span>
+                  <span className="truncate">{item.name}</span>
                   {item.network && <NetworkBadge />}
                 </span>
-                <span className="shrink-0 font-mono text-xs text-faint">/{item.path}</span>
               </Link>
             );
           })}
@@ -115,7 +119,7 @@ export function ToolsMenu({ open, onOpenChange }: { open: boolean; onOpenChange:
 function GroupBlock({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="px-1 py-1.5">
-      <h3 className="px-2 pb-1 text-xs font-medium uppercase tracking-wider text-faint">{label}</h3>
+      <h3 className="px-3 pb-1 text-[13px] font-semibold text-foreground">{label}</h3>
       {children}
     </div>
   );

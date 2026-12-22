@@ -14,7 +14,7 @@ export default function DnsPage() {
   return (
     <ToolShell
       title="Domain Inspector"
-      description="Enter a domain to inspect its DNS records, email-authentication policy (SPF, DMARC, DKIM), and certificate history."
+      description="Looks up DNS records, explains the domain’s SPF, DKIM and DMARC settings, and finds its certificates."
       route="/dns"
       remember={false}
       aside={<NetworkBadge />}

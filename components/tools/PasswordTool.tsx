@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Badge, Button, CopyButton, Panel, type BadgeTone } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import { crackTime, estimateEntropy, randomPasswordBits } from "@/lib/entropy";
+import { estimateEntropy, guessPhrase, randomPasswordBits } from "@/lib/entropy";
 import { WORD_COUNT } from "@/lib/wordlist";
 import {
   generatePassphrase,
@@ -194,7 +194,7 @@ export function PasswordTool() {
                 <option value=".">dot</option>
               </select>
             </label>
-            <span className="text-[13px] text-faint">{wordCount} × log₂({WORD_COUNT.toLocaleString()}) words</span>
+            <span className="text-[13px] text-faint">from a list of {WORD_COUNT.toLocaleString()} words</span>
           </>
         )}
         {mode === "token" && (
@@ -224,7 +224,7 @@ export function PasswordTool() {
                 <option value="base64url">base64url</option>
               </select>
             </label>
-            <span className="text-[13px] text-faint">{tokenBytes * 8} bits of uniform randomness</span>
+            <span className="text-[13px] text-faint">{tokenBytes * 8} random bits</span>
           </>
         )}
       </div>
@@ -235,7 +235,7 @@ export function PasswordTool() {
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
             <Badge tone={strengthOf.tone}>{strengthOf.label}</Badge>
             <span className="text-[13px] text-muted">
-              {entropy.bits} bits · guessable in {crackTime(entropy.bits)}
+              {entropy.bits} bits of entropy, {guessPhrase(entropy.bits)}
             </span>
             {entropy.notes.length > 0 && (
               <span className="text-[13px] text-faint">({entropy.notes.join(", ")})</span>
@@ -249,7 +249,7 @@ export function PasswordTool() {
           type="text"
           value={check}
           onChange={(e) => setCheck(e.target.value)}
-          placeholder="Paste or type a candidate to estimate its entropy"
+          placeholder="Type or paste a password"
           spellCheck={false}
           autoComplete="off"
           aria-label="Password to check"
@@ -259,7 +259,7 @@ export function PasswordTool() {
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={strength(checkEst.bits).tone}>{strength(checkEst.bits).label}</Badge>
             <span className="text-[13px] text-muted">
-              {checkEst.bits} bits · guessable in {crackTime(checkEst.bits)}
+              {checkEst.bits} bits of entropy, {guessPhrase(checkEst.bits)}
             </span>
             {checkEst.notes.length > 0 && (
               <span className="text-[13px] text-faint">({checkEst.notes.join(", ")})</span>
@@ -269,8 +269,8 @@ export function PasswordTool() {
       </Panel>
 
       <p className="text-[13px] text-faint">
-        Generated with <span className="font-mono">crypto.getRandomValues()</span> in your browser. Nothing is
-        stored or sent anywhere.
+        Made in your browser with <span className="font-mono">crypto.getRandomValues()</span>. Nothing on this
+        page is saved.
       </p>
     </div>
   );

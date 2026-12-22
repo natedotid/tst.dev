@@ -13,7 +13,7 @@ export default function StatusPage() {
   return (
     <ToolShell
       title="HTTP Status Codes"
-      description="The full IANA registry of assigned HTTP status codes with a plain-English note on what each means and where it comes from. Filter by code (4, 404) or keyword (redirect, webdav)."
+      description="Every status code IANA has assigned. Filter by number or by a word like “redirect”."
       route="/reference/status"
       remember={false}
     >

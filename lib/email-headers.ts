@@ -97,7 +97,7 @@ export function parseReceivedChain(receivedValues: string[]): ReceivedChain {
     const fromMatch = value.match(FROM_RE);
     const paren = fromMatch?.[2] ?? "";
     const hop: ReceivedHop = {
-      from: fromMatch?.[1] ?? "(unparseable)",
+      from: fromMatch?.[1] ?? "(not named)",
       ip: paren.match(/\[([^\]]+)\]/)?.[1],
       to: value.match(BY_RE)?.[1],
       via: value.match(WITH_RE)?.[1],

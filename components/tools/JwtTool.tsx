@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Copy } from "lucide-react";
 import { CodeMirrorEditor } from "@/components/editor/CodeMirrorEditor";
 import { Badge, CopyButton, ErrorBanner, Field, Panel } from "@/components/ui";
 import { formatJson, parseJsonExact, stringifyExact } from "@/lib/json-text";
@@ -99,18 +98,18 @@ function ClaimRow({ k, v, now }: { k: string; v: unknown; now: number }) {
         <span
           className={
             "shrink-0 font-mono text-[13px] " +
-            (k === "exp" ? "text-danger" : isKeyClaim ? "text-violet" : "text-muted")
+            (isKeyClaim ? "text-foreground" : "text-muted")
           }
         >
           {k}
         </span>
-        <span className="min-w-0 break-all text-right font-mono text-[13px] text-info">
+        <span className="min-w-0 break-all text-right font-mono text-[13px] text-foreground">
           {typeof v === "string" ? v : stringifyExact(v)}
         </span>
       </div>
       {isTime && (
         <div className="mt-1 text-right text-xs text-faint">
-          {TIME_CLAIMS[k]} · {formatLocal(new Date(v * 1000))} · {relativeTime(new Date(v * 1000), now)}
+          {TIME_CLAIMS[k]} {formatLocal(new Date(v * 1000))}, {relativeTime(new Date(v * 1000), now)}
         </div>
       )}
     </div>
@@ -145,7 +144,7 @@ export function JwtTool() {
         value={token}
         onChange={setToken}
         language="plaintext"
-        placeholder="Paste a JWT here (eyJhbGciOi…)…"
+        placeholder="eyJhbGciOi…"
         ariaLabel="JWT input"
         className="h-32"
       />
@@ -176,7 +175,7 @@ export function JwtTool() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="Claims inspector">
+            <Panel title="Claims">
               {parsed.payload && Object.keys(parsed.payload).length > 0 ? (
                 <div>
                   {Object.entries(parsed.payload).map(([k, v]) => (
@@ -191,37 +190,37 @@ export function JwtTool() {
             </Panel>
 
             <div className="flex flex-col gap-4">
-              <Panel title="Token status">
+              <Panel title="Status">
                 <div className="flex flex-wrap items-center gap-2">
                   {parsed.exp !== null ? (
                     expired ? (
                       <Badge tone="danger">Expired {relativeTime(new Date(parsed.exp * 1000), now)}</Badge>
                     ) : (
-                      <Badge tone="success">Not expired · expires {relativeTime(new Date(parsed.exp * 1000), now)}</Badge>
+                      <Badge tone="success">Expires {relativeTime(new Date(parsed.exp * 1000), now)}</Badge>
                     )
                   ) : (
                     <Badge tone="neutral">No exp claim, so no expiry</Badge>
                   )}
                   {parsed.nbf !== null && parsed.nbf * 1000 > now && (
-                    <Badge tone="warning">Not valid yet · valid {relativeTime(new Date(parsed.nbf * 1000), now)}</Badge>
+                    <Badge tone="warning">Not valid yet, starts {relativeTime(new Date(parsed.nbf * 1000), now)}</Badge>
                   )}
                   {alg && (
                     <Badge tone="neutral">
-                      alg · <span className="font-mono">{alg}</span>
+                      alg <span className="font-mono">{alg}</span>
                     </Badge>
                   )}
                   {typ && (
                     <Badge tone="neutral">
-                      typ · <span className="font-mono">{typ}</span>
+                      typ <span className="font-mono">{typ}</span>
                     </Badge>
                   )}
                 </div>
                 {parsed.sub && (
                   <div className="mt-3">
-                    <Field label="subject">{parsed.sub}</Field>
+                    <Field label="Subject">{parsed.sub}</Field>
                   </div>
                 )}
-                <p className="mt-3 text-[12px] text-faint">Signature not verified. This tool decodes the token only.</p>
+                <p className="mt-3 text-[12px] text-faint">The signature hasn’t been checked, so anyone could have written this token.</p>
               </Panel>
 
               <Panel title="Signature" actions={<CopyButton text={parsed.signature} />}>
@@ -233,10 +232,7 @@ export function JwtTool() {
       )}
 
       {!token.trim() && (
-        <p className="flex items-center gap-2 text-[13px] text-faint">
-          <Copy size={13} />
-          Paste a token above. The header, payload, claims, and expiry appear here instantly.
-        </p>
+        <p className="text-[13px] text-muted">Paste a token to see what’s in it.</p>
       )}
     </div>
   );

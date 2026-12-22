@@ -27,7 +27,7 @@ function downloadPem(pem: string, filename: string) {
 }
 
 const inputClass =
-  "h-8 min-w-0 flex-1 rounded-md border border-border bg-surface px-2.5 font-mono text-[13px] text-foreground outline-none transition-colors placeholder:text-faint focus:border-accent/40";
+  "h-8 w-full rounded-md border border-border bg-surface px-2.5 font-mono text-[13px] text-foreground outline-none transition-colors placeholder:text-faint focus:border-accent/40";
 
 export function DkimTool() {
   const [selector, setSelector] = useRememberedField("email/dkim", "selector", "default");
@@ -63,7 +63,7 @@ export function DkimTool() {
       <Panel title="Key parameters">
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex min-w-40 flex-1 flex-col gap-1.5">
-            <span className="text-xs uppercase tracking-wider text-faint">Selector</span>
+            <span className="text-[13px] text-muted">Selector</span>
             <input
               value={selector}
               onChange={(e) => setSelector(e.target.value)}
@@ -73,7 +73,7 @@ export function DkimTool() {
             />
           </label>
           <label className="flex min-w-52 flex-[2] flex-col gap-1.5">
-            <span className="text-xs uppercase tracking-wider text-faint">Domain</span>
+            <span className="text-[13px] text-muted">Domain</span>
             <input
               value={domain}
               onChange={(e) => setDomain(e.target.value)}
@@ -83,14 +83,14 @@ export function DkimTool() {
             />
           </label>
           <label className="flex min-w-44 flex-col gap-1.5">
-            <span className="text-xs uppercase tracking-wider text-faint">Key size</span>
+            <span className="text-[13px] text-muted">Key size</span>
             <select
               value={bits}
               onChange={(e) => setBits(Number(e.target.value) as KeyBits)}
-              className={inputClass + " flex-none"}
+              className={inputClass}
             >
               <option value={2048}>2048-bit (recommended)</option>
-              <option value={1024}>1024-bit (legacy)</option>
+              <option value={1024}>1024-bit</option>
             </select>
           </label>
           <Button
@@ -104,8 +104,7 @@ export function DkimTool() {
         </div>
         {bits === 1024 && (
           <p className="mt-3 text-[13px] leading-relaxed text-faint">
-            1024-bit keys are legacy: still accepted by major providers, but shorter. Plan to rotate them more
-            often.
+            Only use 1024-bit if your DNS host can’t store a longer record.
           </p>
         )}
       </Panel>
@@ -114,7 +113,7 @@ export function DkimTool() {
 
       {result && (
         <>
-          <Panel title="Public key: DNS record" actions={<CopyButton text={result.record.txt} />}>
+          <Panel title="DNS record" actions={<CopyButton text={result.record.txt} />}>
             <Field label="Record name">{result.record.name}</Field>
             <Field label="Record type" mono={false}>TXT</Field>
             <p className="mt-3 mb-1.5 text-[13px] text-muted">Value</p>
@@ -151,9 +150,8 @@ export function DkimTool() {
             }
           >
             <p className="mb-3 text-[13px] leading-relaxed text-warning">
-              Keep this key secret. Anyone with it can sign mail as your domain. It exists only in this tab:
-              tst.dev never stores or transmits it, so <strong className="font-medium">save the file before closing
-              this page</strong>.
+              Download this before you leave the page. It isn’t saved anywhere, and it can’t be shown again. Anyone
+              who has it can sign mail as your domain.
             </p>
             <CodePreview text={result.privatePem} className="max-h-40" />
           </Panel>
@@ -162,9 +160,8 @@ export function DkimTool() {
 
       {!result && !error && (
         <p className="text-[13px] text-faint">
-          Generate an RSA keypair for DKIM signing. You get the public TXT record to publish at{" "}
-          <span className="font-mono">{selector.trim() || "selector"}._domainkey.{domain.trim() || "example.com"}</span>{" "}
-          and the private key to hand to your mail server.
+          The TXT record goes at{" "}
+          <span className="font-mono">{selector.trim() || "selector"}._domainkey.{domain.trim() || "example.com"}</span>.
         </p>
       )}
     </div>

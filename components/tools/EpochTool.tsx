@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { Badge, Button, CopyButton, ErrorBanner, Field, Panel } from "@/components/ui";
+import { Button, CopyButton, ErrorBanner, Field, Panel } from "@/components/ui";
 import { parseTime } from "@/lib/epoch";
 import { useRememberedField } from "@/lib/remember";
 import { formatLocal, formatUtc, relativeTime } from "@/lib/utils";
@@ -28,12 +28,12 @@ export function EpochTool() {
   const shown = parsed?.date ?? nowDate;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Panel title="Current time (live)" actions={<Badge tone="success">ticking</Badge>}>
-        <Field label="epoch · seconds">{now !== null ? Math.floor(now / 1000) : "—"}</Field>
-        <Field label="epoch · milliseconds">{now ?? "—"}</Field>
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <Panel title="Now">
+        <Field label="Unix, seconds">{now !== null ? Math.floor(now / 1000) : "—"}</Field>
+        <Field label="Unix, milliseconds">{now ?? "—"}</Field>
         <Field label="UTC ISO">{nowDate ? nowDate.toISOString() : "—"}</Field>
-        <Field label="local">{nowDate ? formatLocal(nowDate) : "—"}</Field>
+        <Field label="Local">{nowDate ? formatLocal(nowDate) : "—"}</Field>
       </Panel>
 
       <div className="space-y-4">
@@ -65,15 +65,15 @@ export function EpochTool() {
               </ErrorBanner>
             ) : (
               <div>
-                {parsed?.unit && <Field label="read as" mono={false}>{parsed.unit}</Field>}
-                <Field label="epoch · seconds">
+                {parsed?.unit && <Field label="Read as" mono={false}>{parsed.unit}</Field>}
+                <Field label="Unix, seconds">
                   {shown ? Math.floor(shown.getTime() / 1000) : "—"}
                 </Field>
-                <Field label="epoch · milliseconds">{shown ? shown.getTime() : "—"}</Field>
+                <Field label="Unix, milliseconds">{shown ? shown.getTime() : "—"}</Field>
                 <Field label="UTC">{shown ? formatUtc(shown) : "—"}</Field>
                 <Field label="UTC ISO">{shown ? shown.toISOString() : "—"}</Field>
-                <Field label="local">{shown ? formatLocal(shown) : "—"}</Field>
-                <Field label="relative" mono={false}>
+                <Field label="Local">{shown ? formatLocal(shown) : "—"}</Field>
+                <Field label="Relative" mono={false}>
                   {shown && now !== null ? relativeTime(shown, now) : "—"}
                 </Field>
               </div>

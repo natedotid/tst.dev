@@ -4,7 +4,7 @@ import { UuidTool } from "@/components/tools/UuidTool";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/generate/uuid/" },
-  title: "UUID & ULID",
+  title: "UUIDs and ULIDs",
   description:
     "Bulk-generate UUID v4 and ULID identifiers, with a count slider and one-click copy.",
 };
@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 export default function UuidPage() {
   return (
     <ToolShell
-      title="UUID & ULID"
-      description="Generate up to 100 UUID v4 or ULID identifiers with one click."
+      title="UUIDs and ULIDs"
+      description="Random (version 4) UUIDs, and ULIDs, which sort by the time they were made."
       route="/generate/uuid"
       remember={false}
     >

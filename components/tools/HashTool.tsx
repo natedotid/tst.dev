@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { CodeMirrorEditor } from "@/components/editor/CodeMirrorEditor";
-import { Badge, Button, CopyButton, ErrorBanner, Panel } from "@/components/ui";
+import { Button, CopyButton, ErrorBanner, Panel } from "@/components/ui";
 import { useRememberedField } from "@/lib/remember";
 import { HMAC_ALGOS, bufferToHex, computeHmac, type HmacAlgo, type HmacResult } from "@/lib/hmac";
 import { base32Decode, base32Encode, hexDecode, hexEncode } from "@/lib/codec";
@@ -25,9 +25,9 @@ const subtleServerSnapshot = () => false;
 
 function HashRow({ algo, hex, input }: { algo: Algo; hex: string | undefined; input: string }) {
   return (
-    <div className="rounded-md border border-border-subtle bg-background/40 px-3 py-2.5">
-      <div className="mb-1.5 flex items-center justify-between gap-2">
-        <Badge tone={hex ? "accent" : "neutral"}>{algo}</Badge>
+    <div className="border-b border-border-subtle pb-2.5 last:border-0 last:pb-0">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[13px] text-muted">{algo}</h3>
         <CopyButton text={hex ?? ""} />
       </div>
       {input ? (
@@ -173,9 +173,9 @@ export function HashTool() {
   }, [codecInput, codecFormat, codecMode]);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid items-start gap-4 lg:grid-cols-2">
       <div className="space-y-4">
-        <Panel title="Input" bodyClassName="p-0 flex flex-col">
+        <Panel title="Input" flush>
           <CodeMirrorEditor
             value={input}
             onChange={handleInputChange}
@@ -187,19 +187,19 @@ export function HashTool() {
         </Panel>
 
         <Panel
-          title="SHA digests"
+          title="SHA hashes"
           actions={
             input !== "" && input === hashedInput && Object.values(hashes).some(Boolean) ? (
               <CopyButton
                 text={ALGOS.map((a) => `${a}: ${hashes[a]}`).join("\n")}
-                label="Copy All"
+                label="Copy all"
               />
             ) : undefined
           }
         >
           {!subtleOk ? (
             <ErrorBanner>
-              Web Crypto is unavailable in this context. Hashing requires a secure context (HTTPS or localhost).
+              This browser only allows hashing on HTTPS pages or localhost.
             </ErrorBanner>
           ) : (
             <div className="space-y-2">
@@ -210,10 +210,10 @@ export function HashTool() {
           )}
         </Panel>
 
-        <Panel title="HMAC · keyed MAC of the input">
+        <Panel title="HMAC of the input">
           {!subtleOk ? (
             <ErrorBanner>
-              Web Crypto is unavailable in this context. Hashing requires a secure context (HTTPS or localhost).
+              This browser only allows hashing on HTTPS pages or localhost.
             </ErrorBanner>
           ) : (
             <div className="space-y-3">
@@ -240,7 +240,7 @@ export function HashTool() {
                   type="text"
                   value={hmacKey}
                   onChange={(e) => handleKeyChange(e.target.value)}
-                  placeholder="Key…"
+                  placeholder="Key"
                   spellCheck={false}
                   autoComplete="off"
                   aria-label="HMAC key"
@@ -253,14 +253,14 @@ export function HashTool() {
                   <div className="space-y-2">
                     <div className="rounded-md border border-border-subtle bg-background/40 px-3 py-2.5">
                       <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <span className="text-xs uppercase tracking-wider text-faint">Hex</span>
+                        <span className="text-[13px] text-muted">Hex</span>
                         <CopyButton text={hmacResult.hex} />
                       </div>
                       <p className="break-all font-mono text-[13px] leading-relaxed text-foreground/90">{hmacResult.hex}</p>
                     </div>
                     <div className="rounded-md border border-border-subtle bg-background/40 px-3 py-2.5">
                       <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <span className="text-xs uppercase tracking-wider text-faint">Base64</span>
+                        <span className="text-[13px] text-muted">Base64</span>
                         <CopyButton text={hmacResult.base64} />
                       </div>
                       <p className="break-all font-mono text-[13px] leading-relaxed text-foreground/90">{hmacResult.base64}</p>
@@ -271,7 +271,7 @@ export function HashTool() {
                 )
               ) : (
                 <p className="text-[13px] text-faint">
-                  {hmacKey ? "Type in the input above to compute the keyed MAC." : "Enter a key to compute the keyed MAC of the input text."}
+                  {hmacKey ? "Type something in the input above." : "Enter a key to get the HMAC of the input above."}
                 </p>
               )}
             </div>
@@ -279,7 +279,7 @@ export function HashTool() {
         </Panel>
       </div>
 
-      <Panel title="Codec · Base64 / Base32 / Hex">
+      <Panel title="Encode and decode">
         <div className="space-y-3">
           <div className="flex gap-2">
             <div className="flex flex-1 overflow-hidden rounded-md border border-border">
@@ -342,7 +342,7 @@ export function HashTool() {
           ) : (
             <div className="rounded-md border border-border-subtle bg-background/40 px-3 py-2.5">
               <div className="mb-1.5 flex items-center justify-between gap-2">
-                <span className="text-xs uppercase tracking-wider text-faint">
+                <span className="text-[13px] text-muted">
                   {codecMode === "encode" ? `${CODEC_LABEL[codecFormat]} output` : "Decoded text"}
                 </span>
                 <CopyButton text={codecResult.value} />

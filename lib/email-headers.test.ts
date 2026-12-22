@@ -103,7 +103,7 @@ describe("parseReceivedChain", () => {
 
   it("parses from/ip/to/via and tolerates a missing from part", () => {
     const { hops } = parseReceivedChain(getHeaderValues(unfoldHeaders(FIXTURE), "Received"));
-    expect(hops[0]).toMatchObject({ from: "(unparseable)", to: "10.154.152.138", via: "HTTP" });
+    expect(hops[0]).toMatchObject({ from: "(not named)", to: "10.154.152.138", via: "HTTP" });
     expect(hops[1]).toMatchObject({
       from: "mail-ed1-f45.google.com",
       ip: "209.85.221.45",

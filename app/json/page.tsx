@@ -13,7 +13,7 @@ export default function JsonPage() {
   return (
     <ToolShell
       title="JSON Formatter"
-      description="Format with 2 or 4-space indent, minify, or convert between JSON, YAML, and NDJSON. Parse errors are marked on the exact line."
+      description="Formats, minifies, or converts to YAML or NDJSON. Numbers and key order stay as you wrote them."
       route="/json"
     >
       <JsonTool />

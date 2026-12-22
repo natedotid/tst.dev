@@ -59,7 +59,7 @@ export function CommandMenu({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) close();
       }}
@@ -69,7 +69,7 @@ export function CommandMenu({
         role="dialog"
         aria-modal="true"
         aria-label="Tool search"
-        className="mt-[12vh] w-full max-w-lg overflow-hidden rounded-xl border border-border bg-overlay shadow-[0_16px_64px_rgba(0,0,0,0.6)]"
+        className="mt-[12vh] w-full max-w-lg overflow-hidden rounded-lg border border-border bg-overlay shadow-lg"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();
@@ -86,7 +86,7 @@ export function CommandMenu({
           <CommandInput
             value={query}
             onValueChange={setQuery}
-            placeholder="Jump to a tool…"
+            placeholder="Search tools"
             className="h-12 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-faint"
           />
           <kbd>esc</kbd>
@@ -99,7 +99,7 @@ export function CommandMenu({
           ) : (
             <CommandGroup
               heading="Tools"
-              className="text-xs font-medium uppercase tracking-wider text-faint"
+              className="text-[13px] text-faint"
             >
               {tools.map((tool) => {
                 const Icon = tool.icon;

@@ -103,12 +103,12 @@ function Summary({ summary }: { summary: EmailSummary }) {
       )}
 
       {hops.length > 0 && (
-        <Panel title={`Delivery path · ${hops.length} hops`}>
-          <div className="space-y-1.5">
+        <Panel title={`Delivery path (${hops.length} ${hops.length === 1 ? "server" : "servers"})`}>
+          <div>
             {hops.map((h, i) => (
               <div
                 key={i}
-                className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-md border border-border-subtle bg-background/40 px-3 py-2 font-mono text-[13px]"
+                className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-border-subtle py-2 font-mono text-[13px] first:pt-0 last:border-0"
               >
                 <span className="w-4 shrink-0 text-right text-faint">{i + 1}</span>
                 <span className="text-foreground">
@@ -147,7 +147,7 @@ function Summary({ summary }: { summary: EmailSummary }) {
         </Panel>
       )}
 
-      <Panel title="Flags">
+      <Panel title="Worth a look">
         {flags.length === 0 ? (
           <p className="text-[13px] text-muted">SPF, DKIM and DMARC all passed, and no delay was over a minute.</p>
         ) : (
@@ -183,7 +183,6 @@ export function EmailHeaderTool() {
         placeholder={"Paste raw email headers here (from your mail client’s “Show original” / “View source”)…\n\nReceived: from mail.example.com (mail.example.com [203.0.113.10])\n\tby mx.example.com with ESMTPS;\n\tThu, 18 Oct 2026 09:12:31 -0700 (PDT)\nAuthentication-Results: mx.example.com; spf=pass smtp.mailfrom=…"}
         ariaLabel="Email headers"
       />
-      <p className="text-[13px] text-faint">Headers contain IP addresses; they never leave your browser.</p>
 
       {hasInput && headers.length === 0 && (
         <ErrorBanner>
@@ -196,8 +195,7 @@ export function EmailHeaderTool() {
 
       {!hasInput && (
         <p className="text-[13px] text-faint">
-          Paste a message’s raw headers to see its SPF, DKIM, and DMARC results, the delivery path with per-hop
-          delays, and a plain-English summary of anything worth flagging.
+          In Gmail, open the message menu and choose “Show original”. In Outlook, look for “View message source”.
         </p>
       )}
     </div>

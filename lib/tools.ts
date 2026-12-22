@@ -25,63 +25,63 @@ export const TOOLS: Tool[] = [
   {
     slug: "jwt",
     name: "JWT Inspector",
-    description: "Decode tokens, inspect claims, check expiry.",
+    description: "Read a token's header and claims, and see when it expires.",
     icon: KeyRound,
     keywords: ["jwt", "token", "json web token", "auth", "exp"],
   },
   {
     slug: "json",
     name: "JSON Formatter",
-    description: "Format, minify, validate & convert to YAML or NDJSON.",
+    description: "Format or minify JSON, find syntax errors, or convert to YAML or NDJSON.",
     icon: Braces,
     keywords: ["json", "yaml", "ndjson", "jsonl", "format", "minify", "pretty", "parse"],
   },
   {
     slug: "diff",
     name: "Text Diff",
-    description: "Side-by-side comparison with inline highlights.",
+    description: "Compare two texts line by line, or as JSON.",
     icon: FileDiff,
     keywords: ["diff", "compare", "compare text", "patch"],
   },
   {
     slug: "regex",
     name: "Regex Tester",
-    description: "Test patterns with live match highlighting.",
+    description: "Try a JavaScript pattern and see its matches and groups.",
     icon: Regex,
     keywords: ["regex", "regexp", "pattern", "match", "capture"],
   },
   {
     slug: "hash",
-    name: "Hash, HMAC & Codecs",
-    description: "SHA-1/256/384/512 digests, HMAC, and Base64/Base32/hex codecs.",
+    name: "Hashes and Codecs",
+    description: "SHA hashes and HMAC, plus Base64, Base32 and hex both ways.",
     icon: Hash,
     keywords: ["hash", "sha", "sha256", "digest", "hmac", "signature", "base64", "base32", "hex", "codec", "encode", "decode"],
   },
   {
     slug: "epoch",
     name: "Epoch Converter",
-    description: "Unix timestamps ↔ human-readable time.",
+    description: "Turn Unix timestamps into dates, and dates into timestamps.",
     icon: Clock,
     keywords: ["epoch", "unix", "timestamp", "time", "date", "utc"],
   },
   {
     slug: "cron",
     name: "Cron Explainer",
-    description: "Plain-English schedules with next 5 runs.",
+    description: "See what a cron expression means and when it runs next.",
     icon: CalendarClock,
     keywords: ["cron", "schedule", "crontab", "job"],
   },
   {
     slug: "url",
     name: "URL Inspector",
-    description: "Parse URLs, list query params, encode & decode.",
+    description: "Split a URL into its parts, or percent-encode and decode text.",
     icon: Link2,
     keywords: ["url", "uri", "link", "encode", "decode", "percent", "query", "query string"],
   },
   {
     slug: "csv",
-    name: "CSV ↔ JSON",
-    description: "Convert between CSV and JSON with header mapping.",
+    name: "CSV and JSON",
+    description: "Convert CSV to JSON, or JSON to CSV.",
     icon: Table2,
     keywords: ["csv", "json", "convert", "comma", "delimited", "table", "import"],
   },
@@ -89,8 +89,8 @@ export const TOOLS: Tool[] = [
 
 /**
  * Every tool on the site in one flat list: the home tools, then the section
- * tools in registry order. The ⌘K palette and the 404 page derive from this
- * so they can't miss a tool.
+ * tools in registry order. The home page, the ⌘K palette and the 404 page
+ * derive from this so they can't miss a tool.
  */
 export interface SiteTool {
   name: string;

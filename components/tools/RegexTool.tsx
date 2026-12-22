@@ -207,7 +207,7 @@ export function RegexTool() {
           <input
             value={pattern}
             onChange={(e) => setPattern(e.target.value)}
-            placeholder="regex pattern"
+            placeholder="pattern"
             spellCheck={false}
             aria-label="Regex pattern"
             className="h-9 min-w-0 flex-1 bg-transparent font-mono text-sm text-foreground outline-none placeholder:text-faint"
@@ -236,7 +236,7 @@ export function RegexTool() {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <CopyButton text={pattern} label="Copy Pattern" variant="secondary" size="md" />
+          <CopyButton text={pattern} label="Copy pattern" variant="secondary" size="md" />
           <Button
             variant="ghost"
             onClick={() => {
@@ -262,7 +262,7 @@ export function RegexTool() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel
           title="Test string"
-          bodyClassName="p-0 flex flex-col"
+          flush
           actions={
             test.length >= MAX_TEXT_LENGTH ? (
               <span className="text-xs text-faint">
@@ -282,7 +282,7 @@ export function RegexTool() {
         </Panel>
 
         <Panel
-          title={`Matches · ${result.matches.length}${result.truncated ? "+" : ""}`}
+          title={`Matches (${result.matches.length}${result.truncated ? "+" : ""})`}
           actions={
             result.truncated ? (
               <span className="text-xs text-warning">capped at {MAX_MATCHES}</span>
@@ -294,7 +294,7 @@ export function RegexTool() {
               <HighlightedText text={test} matches={result.matches} />
             </div>
           ) : (
-            <p className="py-6 text-center text-[13px] text-faint">Matches are highlighted in real time.</p>
+            <p className="py-6 text-center text-[13px] text-faint">Matches will show here.</p>
           )}
         </Panel>
       </div>
@@ -315,7 +315,7 @@ export function RegexTool() {
                   <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-muted">
                     {m.groups.map((g, gi) => (
                       <span key={gi}>
-                        <span className="text-faint">${gi + 1} · </span>
+                        <span className="text-faint">${gi + 1} </span>
                         {g === undefined ? (
                           <span className="text-faint">unmatched</span>
                         ) : (
@@ -326,7 +326,7 @@ export function RegexTool() {
                     {m.named &&
                       Object.entries(m.named).map(([k, v]) => (
                         <span key={k}>
-                          <span className="text-faint">${k} · </span>
+                          <span className="text-faint">{k} </span>
                           {v === undefined ? (
                             <span className="text-faint">unmatched</span>
                           ) : (

@@ -47,7 +47,7 @@ export const SECTIONS: Section[] = [
       {
         slug: "dns",
         name: "Domain Inspector",
-        description: "DNS records, email-auth (SPF/DMARC/DKIM), resolver compare, and certificate history.",
+        description: "Look up a domain's DNS records, SPF, DKIM and DMARC, and certificates.",
         icon: Globe,
         keywords: [
           "dns",
@@ -70,7 +70,7 @@ export const SECTIONS: Section[] = [
   {
     slug: "email",
     name: "Email",
-    description: "Email-authentication (SPF, DKIM, DMARC) tools.",
+    description: "Email authentication (SPF, DKIM, DMARC) tools.",
     icon: Mail,
     // /email/ is a real landing page linking to the section's tools.
     landing: true,
@@ -79,7 +79,7 @@ export const SECTIONS: Section[] = [
         slug: "headers",
         name: "Email Header Analyzer",
         description:
-          "Paste raw headers to read SPF, DKIM, and DMARC results, the hop-by-hop delivery path with delays, and plain-English flags.",
+          "See a message's SPF, DKIM and DMARC results and the servers it went through.",
         icon: Mail,
         keywords: [
           "email",
@@ -99,7 +99,7 @@ export const SECTIONS: Section[] = [
         slug: "dkim",
         name: "DKIM Key Generator",
         description:
-          "Generate an RSA DKIM keypair: the public TXT record for your DNS and the private key for your mail server.",
+          "Make a DKIM key pair: a TXT record for DNS and a private key for your mail server.",
         icon: KeyRound,
         keywords: ["dkim", "dkim key", "keypair", "rsa", "domainkey", "signing key", "txt record"],
         path: "email/dkim",
@@ -116,17 +116,17 @@ export const SECTIONS: Section[] = [
     tools: [
       {
         slug: "uuid",
-        name: "UUID & ULID",
-        description: "Bulk-generate up to 100 UUID v4 or ULID identifiers.",
+        name: "UUIDs and ULIDs",
+        description: "Up to 100 random IDs at a time.",
         icon: Fingerprint,
         keywords: ["uuid", "ulid", "guid", "id", "identifier"],
         path: "generate/uuid",
       },
       {
         slug: "password",
-        name: "Password & Token",
+        name: "Passwords and Tokens",
         description:
-          "Generate random passwords, EFF wordlist passphrases, and API tokens, and estimate the entropy of candidates you paste.",
+          "Random passwords, passphrases and API tokens, and a strength check for your own.",
         icon: KeyRound,
         keywords: [
           "password",
@@ -153,7 +153,7 @@ export const SECTIONS: Section[] = [
       {
         slug: "status",
         name: "HTTP Status Codes",
-        description: "Every assigned IANA status code, with a plain-English note on meaning and origin. Filter by code or keyword.",
+        description: "Every status code IANA has assigned, and what each one means.",
         icon: Server,
         keywords: ["http", "status", "status code", "404", "500", "rest", "api", "rfc"],
         path: "reference/status",

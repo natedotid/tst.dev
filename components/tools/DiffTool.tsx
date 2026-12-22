@@ -122,7 +122,7 @@ export function DiffTool() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Original" bodyClassName="p-0 flex flex-col">
+        <Panel title="Original" flush>
           <CodeMirrorEditor
             value={original}
             onChange={setOriginal}
@@ -132,7 +132,7 @@ export function DiffTool() {
             className="h-64 border-0 rounded-none"
           />
         </Panel>
-        <Panel title="Modified" bodyClassName="p-0 flex flex-col">
+        <Panel title="Modified" flush>
           <CodeMirrorEditor
             value={modified}
             onChange={setModified}

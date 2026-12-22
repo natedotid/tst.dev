@@ -13,7 +13,7 @@ export default function DiffPage() {
   return (
     <ToolShell
       title="Text Diff"
-      description="Compare two texts side by side. Added and removed lines are highlighted, with character-level edits inside each changed line."
+      description="Shows added, removed and changed lines side by side, with changed words highlighted."
       route="/diff"
     >
       <DiffTool />

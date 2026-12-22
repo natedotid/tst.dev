@@ -13,9 +13,9 @@ import { ImageResponse } from "next/og.js";
 import { logoSvg } from "./brand-mark.mjs";
 
 const root = new URL("..", import.meta.url);
-const [geist400, geist500, geistMono600, geistMono700] = await Promise.all(
-  ["Geist-400.ttf", "Geist-500.ttf", "GeistMono-600.ttf", "GeistMono-700.ttf"].map(
-    (f) => readFile(new URL(`fonts/${f}`, root)),
+const [mono400, mono600] = await Promise.all(
+  [400, 600].map((weight) =>
+    readFile(new URL(`node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-${weight}-normal.woff`, root)),
   ),
 );
 
@@ -29,9 +29,9 @@ const image = createElement(
       flexDirection: "column",
       justifyContent: "center",
       alignItems: "flex-start",
-      background: "#0d0d18",
+      background: "#1a1b1c",
       padding: "0 90px",
-      fontFamily: "Geist",
+      fontFamily: "JetBrains Mono",
     },
   },
   createElement(
@@ -60,14 +60,13 @@ const image = createElement(
         style: {
           display: "flex",
           alignItems: "baseline",
-          fontFamily: "Geist Mono",
           fontWeight: 600,
-          fontSize: 148,
-          letterSpacing: "-0.03em",
+          fontSize: 140,
+          letterSpacing: "-0.04em",
         },
       },
-      createElement("span", { style: { color: "#f4f4fa" } }, "tst"),
-      createElement("span", { style: { color: "#8795ff" } }, ".dev"),
+      createElement("span", { style: { color: "#f1f2f2" } }, "tst"),
+      createElement("span", { style: { color: "#fbc523" } }, ".dev"),
     ),
   ),
   createElement(
@@ -75,12 +74,12 @@ const image = createElement(
     {
       style: {
         marginTop: 46,
-        fontSize: 44,
-        color: "#b8b8ca",
+        fontSize: 38,
+        color: "#bfc2c4",
         lineHeight: 1.4,
       },
     },
-    "Simple, client-side developer tools.",
+    "Developer tools that run in your browser",
   ),
 );
 
@@ -88,10 +87,8 @@ const res = await new ImageResponse(image, {
   width: 1200,
   height: 630,
   fonts: [
-    { name: "Geist", data: geist400, weight: 400, style: "normal" },
-    { name: "Geist", data: geist500, weight: 500, style: "normal" },
-    { name: "Geist Mono", data: geistMono600, weight: 600, style: "normal" },
-    { name: "Geist Mono", data: geistMono700, weight: 700, style: "normal" },
+    { name: "JetBrains Mono", data: mono400, weight: 400, style: "normal" },
+    { name: "JetBrains Mono", data: mono600, weight: 600, style: "normal" },
   ],
 });
 

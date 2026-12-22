@@ -23,7 +23,7 @@ const entries = await Promise.all(
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: "#0d0d18",
+            background: "#1a1b1c",
           },
         },
         logoSvg({ width: size }),

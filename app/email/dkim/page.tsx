@@ -13,7 +13,7 @@ export default function EmailDkimPage() {
   return (
     <ToolShell
       title="DKIM Key Generator"
-      description="Generate an RSA keypair for DKIM. You get the public TXT record for your DNS and the private key as a download for your mail server."
+      description="Makes an RSA key pair for signing email: a TXT record to publish in DNS, and a private key for your mail server."
       route="/email/dkim"
     >
       <DkimTool />
