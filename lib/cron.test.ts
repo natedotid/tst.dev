@@ -228,18 +228,15 @@ describe("6-field format detection", () => {
     expect(r.ok && r.fields.sixFieldFormat).toBe("seconds");
   });
 
-  it("computes AWS next runs at 12:00 daily", () => {
-    const runs = nextRuns("0 12 * * ? *", new Date(2026, 10, 1, 0, 0, 0), 2);
-    expect(runs.map((d) => [d.getDate(), d.getHours(), d.getMinutes()])).toEqual([
-      [1, 12, 0],
-      [2, 12, 0],
-    ]);
+  it("computes AWS next runs in UTC", () => {
+    const runs = nextRuns("0 12 * * ? *", new Date(Date.UTC(2026, 10, 1)), 2);
+    expect(runs.map((d) => d.toISOString())).toEqual(["2026-11-01T12:00:00.000Z", "2026-11-02T12:00:00.000Z"]);
   });
 
   it("respects the year field", () => {
     const runs = nextRuns("0 0 1 1 ? 2028", new Date(2026, 0, 15), 3);
     expect(runs).toHaveLength(1);
-    expect(runs[0].getFullYear()).toBe(2028);
+    expect(runs[0].toISOString()).toBe("2028-01-01T00:00:00.000Z");
   });
 
   it("builds cronstrue input", () => {

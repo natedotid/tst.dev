@@ -50,7 +50,7 @@ export function CronTool() {
   const weekday = expression.trim().split(/\s+/)[sixField === "year" ? 4 : 5] ?? "";
   const formatNote =
     sixField === "year"
-      ? "AWS counts weekdays from 1 (Sunday) to 7 (Saturday). EventBridge rules run in UTC, so read the times below as UTC unless your schedule sets a time zone."
+      ? "AWS counts weekdays from 1 (Sunday) to 7 (Saturday). EventBridge rules run in UTC, so the next runs are worked out in UTC. A schedule with its own time zone will differ."
       : sixField === "seconds" && /\d/.test(weekday.replace(/\/\d+/g, ""))
         ? "Weekday numbers are read as 0 or 7 for Sunday, as in Spring. Quartz counts from 1 (Sunday), so use names like MON there."
         : null;

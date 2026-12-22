@@ -217,17 +217,34 @@ export function toCronstrueExpression(expression: string, format: SixFieldFormat
   return format === "year" ? `0 ${trimmed}` : trimmed;
 }
 
-function dayMatches(f: CronFields, d: Date): boolean {
-  const dom = f.daysOfMonth.has(d.getDate());
-  const dow = f.daysOfWeek.has(d.getDay());
-  // Standard cron: if both DOM and DOW are restricted, match either one.
-  if (f.domRestricted && f.dowRestricted) return dom || dow;
-  if (f.domRestricted) return dom;
-  if (f.dowRestricted) return dow;
-  return true;
+/** The date parts the schedule is matched against, in local time or in UTC. */
+function clock(utc: boolean) {
+  return utc
+    ? {
+        year: (d: Date) => d.getUTCFullYear(),
+        month: (d: Date) => d.getUTCMonth(),
+        date: (d: Date) => d.getUTCDate(),
+        day: (d: Date) => d.getUTCDay(),
+        hours: (d: Date) => d.getUTCHours(),
+        minutes: (d: Date) => d.getUTCMinutes(),
+        make: (y: number, mo: number, d = 1, h = 0, mi = 0) => new Date(Date.UTC(y, mo, d, h, mi)),
+      }
+    : {
+        year: (d: Date) => d.getFullYear(),
+        month: (d: Date) => d.getMonth(),
+        date: (d: Date) => d.getDate(),
+        day: (d: Date) => d.getDay(),
+        hours: (d: Date) => d.getHours(),
+        minutes: (d: Date) => d.getMinutes(),
+        make: (y: number, mo: number, d = 1, h = 0, mi = 0) => new Date(y, mo, d, h, mi),
+      };
 }
 
-/** Compute the next `count` execution times strictly after `from` (local time). */
+/**
+ * Compute the next `count` execution times strictly after `from`. Schedules
+ * are matched in local time, except year-last (AWS) ones: EventBridge rules
+ * run in UTC.
+ */
 export function nextRuns(
   expression: string,
   from: Date,
@@ -237,55 +254,61 @@ export function nextRuns(
   const parsed = parseCron(expression, format);
   if (!parsed.ok) return [];
   const f = parsed.fields;
+  const at = clock(f.sixFieldFormat === "year");
   const sortedSeconds = f.seconds ? [...f.seconds].sort((a, b) => a - b) : null;
 
-  const d = new Date(from.getTime());
-  if (f.hasSeconds) {
-    d.setMilliseconds(0);
-    d.setSeconds(d.getSeconds() + 1); // strictly after `from`
-  } else {
-    d.setMilliseconds(0);
-    d.setSeconds(0);
-    d.setMinutes(d.getMinutes() + 1);
-  }
+  const dayMatches = (d: Date): boolean => {
+    const dom = f.daysOfMonth.has(at.date(d));
+    const dow = f.daysOfWeek.has(at.day(d));
+    // Standard cron: if both DOM and DOW are restricted, match either one.
+    if (f.domRestricted && f.dowRestricted) return dom || dow;
+    if (f.domRestricted) return dom;
+    if (f.dowRestricted) return dow;
+    return true;
+  };
+
+  // Strictly after `from`: the next whole second or minute.
+  const unit = f.hasSeconds ? 1000 : 60_000;
+  let d = new Date(Math.floor(from.getTime() / unit) * unit + unit);
 
   const out: Date[] = [];
   const maxYear = f.years ? Math.max(...f.years) : Infinity;
   let guard = 0;
   while (out.length < count && guard++ < 200_000) {
-    if (d.getFullYear() > maxYear) break;
-    if (f.years && !f.years.has(d.getFullYear())) {
-      d.setTime(new Date(d.getFullYear() + 1, 0, 1, 0, 0, 0).getTime());
+    const [y, mo, day, h, mi] = [at.year(d), at.month(d), at.date(d), at.hours(d), at.minutes(d)];
+    if (y > maxYear) break;
+    if (f.years && !f.years.has(y)) {
+      d = at.make(y + 1, 0);
       continue;
     }
-    if (!f.months.has(d.getMonth() + 1)) {
-      d.setTime(new Date(d.getFullYear(), d.getMonth() + 1, 1, 0, 0, 0).getTime());
+    if (!f.months.has(mo + 1)) {
+      d = at.make(y, mo + 1);
       continue;
     }
-    if (!dayMatches(f, d)) {
-      d.setTime(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0).getTime());
+    if (!dayMatches(d)) {
+      d = at.make(y, mo, day + 1);
       continue;
     }
-    if (!f.hours.has(d.getHours())) {
-      d.setTime(new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1, 0, 0, 0).getTime());
+    if (!f.hours.has(h)) {
+      d = at.make(y, mo, day, h + 1);
       continue;
     }
-    if (!f.minutes.has(d.getMinutes())) {
-      d.setTime(new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes() + 1, 0, 0).getTime());
+    if (!f.minutes.has(mi)) {
+      d = at.make(y, mo, day, h, mi + 1);
       continue;
     }
-    if (f.hasSeconds && sortedSeconds) {
+    if (sortedSeconds) {
       // Strictly after: require a second at or beyond the current one. After a
       // match, `d` sits 1 s past it, so this never re-emits the same instant.
       const s = sortedSeconds.find((v) => v >= d.getSeconds());
       if (s === undefined) {
-        d.setTime(new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes() + 1, 0, 0).getTime());
+        d = at.make(y, mo, day, h, mi + 1);
         continue;
       }
       d.setSeconds(s);
     }
-    out.push(new Date(d.getTime()));
-    d.setTime(d.getTime() + (f.hasSeconds ? 1000 : 60_000));
+    out.push(d);
+    d = new Date(d.getTime() + unit);
   }
   return out;
 }
