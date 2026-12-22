@@ -14,6 +14,7 @@ import {
   type DohResult,
   type DohType,
 } from "@/lib/doh";
+import { useCarriedText } from "@/lib/carry";
 import { crtShUrl, newestCerts, parseCrtSh, type CtParse } from "@/lib/ct";
 import { countSpfLookups, explainSpf, parseSpf } from "@/lib/spf";
 import { explainDmarc, parseDmarc } from "@/lib/dmarc";
@@ -60,7 +61,8 @@ function resolverLabel(id: ResolverId): string {
 }
 
 export function DnsTool() {
-  const [domain, setDomain] = useState("");
+  // Text from the home page only fills in the name. The lookup waits for a click.
+  const [domain, setDomain] = useState(useCarriedText("dns", "domain") ?? "");
   const [resolver, setResolver] = useState<ResolverId>("cloudflare");
   const [compare, setCompare] = useState(false);
   const [lookup, setLookup] = useState<LookupState | null>(null);

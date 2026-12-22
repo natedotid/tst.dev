@@ -5,6 +5,7 @@ import Link from "next/link";
 import cronstrue from "cronstrue";
 import { stringify } from "yaml";
 import { detect, type Detection } from "@/lib/detectors";
+import { carryText, dropCarried } from "@/lib/carry";
 import { passwordHint } from "@/lib/entropy";
 import { cronstrueOptions, nextRuns, parseCron, toCronstrueExpression } from "@/lib/cron";
 import { stringifyExact } from "@/lib/json-text";
@@ -36,14 +37,18 @@ function truncateLines(text: string, maxLines: number): string {
   return `${lines.slice(0, maxLines).join("\n")}\n… (+${lines.length - maxLines} more lines)`;
 }
 
-/** Link to the tool that matches the pasted text. */
+/** Link to the tool that matches the pasted text, which opens with that text in `field`. */
 function OpenTool({
   route,
+  field,
+  text,
   toolName,
   query = "",
   network = false,
 }: {
   route: string;
+  field: string;
+  text: string;
   toolName: string;
   query?: string;
   network?: boolean;
@@ -52,6 +57,8 @@ function OpenTool({
     <p className="flex flex-wrap items-center gap-2 text-sm">
       <Link
         href={`/${route}/${query}`}
+        // Not called when the link opens in a new tab: that tab couldn't take the text.
+        onNavigate={() => carryText(route, field, text.trim())}
         className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent"
       >
         Open the {toolName}
@@ -284,23 +291,25 @@ function Base32Preview({ d }: { d: Extract<Detection, { kind: "base32" }> }) {
 }
 
 const DETECTED_TOOL: Partial<
-  Record<Detection["kind"], { route: string; name: string; query?: string; network?: boolean }>
+  Record<Detection["kind"], { route: string; field: string; name: string; query?: string; network?: boolean }>
 > = {
-  jwt: { route: "jwt", name: "JWT Inspector" },
-  json: { route: "json", name: "JSON Formatter" },
-  epoch: { route: "epoch", name: "Epoch Converter" },
-  cron: { route: "cron", name: "Cron Explainer" },
-  url: { route: "url", name: "URL Inspector" },
-  base64: { route: "hash", name: "codec tool" },
-  headers: { route: "email/headers", name: "Email Header Analyzer" },
-  jsonl: { route: "json", name: "JSON Formatter", query: "?mode=ndjson" },
-  domain: { route: "dns", name: "Domain Inspector", network: true },
-  hex: { route: "hash", name: "codec tool", query: "?codec=hex" },
-  base32: { route: "hash", name: "codec tool", query: "?codec=base32" },
+  jwt: { route: "jwt", field: "token", name: "JWT Inspector" },
+  json: { route: "json", field: "input", name: "JSON Formatter" },
+  epoch: { route: "epoch", field: "input", name: "Epoch Converter" },
+  cron: { route: "cron", field: "expression", name: "Cron Explainer" },
+  url: { route: "url", field: "input", name: "URL Inspector" },
+  base64: { route: "hash", field: "b64", name: "codec tool", query: "#codecs" },
+  headers: { route: "email/headers", field: "headers", name: "Email Header Analyzer" },
+  jsonl: { route: "json", field: "input", name: "JSON Formatter", query: "?mode=ndjson" },
+  domain: { route: "dns", field: "domain", name: "Domain Inspector", network: true },
+  hex: { route: "hash", field: "b64", name: "codec tool", query: "?codec=hex#codecs" },
+  base32: { route: "hash", field: "b64", name: "codec tool", query: "?codec=base32#codecs" },
 };
 
 export function Scratchpad() {
   const [input, setInput] = useRememberedField("scratchpad", "input", "");
+  // Coming back here means the last text either reached its tool or never will.
+  useEffect(dropCarried, []);
   const detection = useMemo(() => detect(input), [input]);
   // Text-kind annotation (never its own kind): a single-line 8–128-char
   // paste with ≥2 character classes looks like a password candidate.
@@ -360,14 +369,29 @@ export function Scratchpad() {
                     Counted as weaker for: {hint.notes.join(", ")}.
                   </p>
                 )}
-                <OpenTool route="generate/password" toolName="password checker" />
+                <OpenTool
+                  route="generate/password"
+                  field="check"
+                  text={input}
+                  toolName="password checker"
+                  query="#check"
+                />
               </div>
             ) : (
               <p className="text-[13px] text-faint">
                 Plain text, {detection.length.toLocaleString()} characters.
               </p>
             ))}
-          {tool && <OpenTool route={tool.route} toolName={tool.name} query={tool.query} network={tool.network} />}
+          {tool && (
+            <OpenTool
+              route={tool.route}
+              field={tool.field}
+              text={input}
+              toolName={tool.name}
+              query={tool.query}
+              network={tool.network}
+            />
+          )}
         </div>
       )}
     </div>

@@ -123,6 +123,7 @@ export function CopyButton({
 /* ---------------------------------- Panel ---------------------------------- */
 
 export function Panel({
+  id,
   title,
   actions,
   children,
@@ -130,6 +131,8 @@ export function Panel({
   bodyClassName,
   flush = false,
 }: {
+  /** Lets a link open the page at this panel. */
+  id?: string;
   title?: string;
   actions?: ReactNode;
   children: ReactNode;
@@ -139,7 +142,14 @@ export function Panel({
   flush?: boolean;
 }) {
   return (
-    <section className={cn("flex flex-col overflow-hidden rounded-lg border border-border bg-surface", className)}>
+    <section
+      id={id}
+      className={cn(
+        "flex flex-col overflow-hidden rounded-lg border border-border bg-surface",
+        id && "scroll-mt-20", // clear of the sticky header
+        className,
+      )}
+    >
       {(title || actions) && (
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-3 py-2">
           <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>

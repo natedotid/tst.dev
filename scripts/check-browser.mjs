@@ -145,6 +145,65 @@ async function run(engine) {
     check("search opens a tool", true);
   });
 
+  await scenario("text from the home page", async (page) => {
+    const jwt = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0.";
+    const input = page.getByLabel("Text to identify");
+    const open = async (text) => {
+      await page.goto(base);
+      await input.fill(text);
+      await page.locator("main").getByRole("link", { name: /^Open the / }).click();
+    };
+    for (const [text, path, label] of [
+      [jwt, "jwt", "JWT input"],
+      ['{"a":1}', "json", "JSON input"],
+      ["Received: from a.example by b.example; Mon, 1 Jan 2024 00:00:00 +0000\nFrom: a@a.example\nTo: b@b.example\nSubject: hello", "email/headers", "Email headers"],
+      ["1700000000", "epoch", "Timestamp input"],
+      ["0 9 * * MON", "cron", "Cron expression"],
+      ["https://example.com/?a=1", "url", "URL input"],
+      ["aGVsbG8gZnJvbSBob21l", "hash", "Codec input"],
+      ["example.com", "dns", "Domain to look up"],
+      ["Tr0ub4dor&3xyz", "generate/password", "Password to check"],
+    ]) {
+      await open(text);
+      await page.waitForURL(new RegExp(`/${path}/`));
+      const field = editor(page, label);
+      await field.waitFor();
+      await page.waitForTimeout(150);
+      const got = await field.evaluate((el) => el.value ?? [...el.querySelectorAll(".cm-line")].map((l) => l.textContent).join("\n"));
+      check(`/${path}/ opens with the text`, got === text, got);
+      if (path === "hash") {
+        check("encoded text is decoded", (await page.locator("main").innerText()).includes("hello from home"));
+      }
+      if (path === "hash" || path === "generate/password") {
+        const box = await field.boundingBox();
+        check(`/${path}/ opens at the text`, box.y > 56 && box.y < page.viewportSize().height - 40, `y ${box.y}`);
+      }
+      if (path === "dns") {
+        const text = await page.locator("main").innerText();
+        check("nothing is looked up before the click", !text.includes("from Cloudflare") && !text.includes("Looking up"));
+      }
+      check(`/${path}/ keeps the text out of the address`, !decodeURIComponent(page.url()).includes(text.slice(0, 8)), page.url());
+    }
+    await open('{"used":"once"}');
+    await page.waitForURL("**/json/");
+    await editor(page, "JSON input").getByText("used").waitFor();
+    await page.reload();
+    await page.waitForTimeout(300);
+    check("the text is gone after a reload", !(await page.locator("main").innerText()).includes("used"));
+    check("nothing was saved", (await page.evaluate(() => localStorage.length + sessionStorage.length)) === 0);
+
+    // With Remember on, the text is shown but doesn't replace the saved input.
+    await page.getByRole("button", { name: "Remember input" }).click();
+    await typeInto(page, "JSON input", '{"saved":1}');
+    await page.waitForTimeout(500);
+    await open('{"from":"home"}');
+    await editor(page, "JSON input").getByText("from").waitFor();
+    await page.waitForTimeout(500);
+    await page.reload();
+    await editor(page, "JSON input").getByText("saved").waitFor();
+    check("saved input isn't replaced until it's edited", true);
+  });
+
   await scenario("saved input", async (page) => {
     for (const [path, label] of [
       ["hash", "Hash input"],

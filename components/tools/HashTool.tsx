@@ -50,9 +50,11 @@ export function HashTool() {
   // All" only show a digest while it matches the input, so a mid-debounce
   // edit can't display (or copy) a hash of different text.
   const [hashedInput, setHashedInput] = useState("");
-  const [codecMode, setCodecMode] = useState<"encode" | "decode">("encode");
+  const [userCodecMode, setUserCodecMode] = useState<"encode" | "decode" | null>(null);
   // Remembered key stays "b64" so input saved by the old Base64 panel carries over.
-  const [codecInput, setCodecInput] = useRememberedField("hash", "b64", "hello, tst.dev");
+  const [codecInput, setCodecInput, codecFromHome] = useRememberedField("hash", "b64", "hello, tst.dev");
+  // Text sent here by the home page is already encoded.
+  const codecMode = userCodecMode ?? (codecFromHome ? "decode" : "encode");
   // The scratchpad's hex/Base32 previews deep-link with ?codec=<format>. The
   // param is a client fact (location is absent during SSR); the server
   // snapshot keeps the hydration render on the default format. A clicked tab
@@ -279,7 +281,7 @@ export function HashTool() {
         </Panel>
       </div>
 
-      <Panel title="Encode and decode">
+      <Panel title="Encode and decode" id="codecs">
         <div className="space-y-3">
           <div className="flex gap-2">
             <div className="flex flex-1 overflow-hidden rounded-md border border-border">
@@ -306,7 +308,7 @@ export function HashTool() {
                 <button
                   key={mode}
                   type="button"
-                  onClick={() => setCodecMode(mode)}
+                  onClick={() => setUserCodecMode(mode)}
                   aria-pressed={codecMode === mode}
                   className={cn(
                     "h-8 flex-1 text-[13px] font-medium capitalize transition-colors",

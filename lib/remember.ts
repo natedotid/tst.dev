@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCarriedText } from "./carry";
 
 /**
  * Opt-in "remember input" persistence.
@@ -151,27 +152,35 @@ export function enableAction(saved: string | null, touched: boolean): "restore" 
  *  - if a value is stored and the user has not edited the field, it is restored;
  *  - otherwise (the user edited the field, or nothing is stored) the current
  *    on-screen value is persisted immediately.
+ *
+ * Text carried over from the home page takes the place of a stored value. It
+ * isn't written to storage, so the stored value stays until the user edits the
+ * field. The third item returned says whether that happened.
  */
 export function useRememberedField(
   tool: string,
   field: string,
   fallback: string,
-): [string, (value: string) => void] {
+): [string, (value: string) => void, boolean] {
   const { enabled } = useRemembered(tool);
-  const [value, setValue] = useState(fallback);
+  const carried = useCarriedText(tool, field);
+  const [value, setValue] = useState(carried ?? fallback);
   const loaded = useRef(false);
-  const touched = useRef(false);
+  const touched = useRef(carried !== null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<string | null>(null);
+  const keepSaved = useRef(carried !== null);
 
   useEffect(() => {
     if (!enabled) {
       // Re-arm: the next time Remember turns on, restore or persist again.
       loaded.current = false;
+      keepSaved.current = false;
       return;
     }
     if (loaded.current) return;
     loaded.current = true;
+    if (keepSaved.current) return;
     const saved = readInput(tool, field);
     if (enableAction(saved, touched.current) === "restore" && saved !== null) {
       setValue(saved);
@@ -205,5 +214,5 @@ export function useRememberedField(
     };
   }, [tool, field]);
 
-  return [value, set];
+  return [value, set, carried !== null];
 }

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Badge, Button, CopyButton, Panel, type BadgeTone } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { useCarriedText } from "@/lib/carry";
 import { estimateEntropy, guessPhrase, randomPasswordBits } from "@/lib/entropy";
 import { WORD_COUNT } from "@/lib/wordlist";
 import {
@@ -55,7 +56,7 @@ export function PasswordTool() {
   const [tokenEncoding, setTokenEncoding] = useState<TokenEncoding>("hex");
   // Output + paste-to-check input
   const [output, setOutput] = useState("");
-  const [check, setCheck] = useState("");
+  const [check, setCheck] = useState(useCarriedText("generate/password", "check") ?? "");
   const [nonce, setNonce] = useState(0);
 
   // Generation must not run during SSR or the hydration render: the
@@ -244,7 +245,7 @@ export function PasswordTool() {
         )}
       </Panel>
 
-      <Panel title="Check an existing password" bodyClassName="space-y-3">
+      <Panel title="Check an existing password" id="check" bodyClassName="space-y-3">
         <input
           type="text"
           value={check}
