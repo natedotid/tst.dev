@@ -12,6 +12,5 @@ In scope:
 Out of scope:
 
 - the services the Domain Inspector talks to when you click: the Cloudflare and Google DNS-over-HTTPS resolvers and crt.sh
-- Fathom Analytics
 
 Report problems with those services to their respective vendors.

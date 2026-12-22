@@ -102,11 +102,16 @@ async function run(engine) {
   }
 
   await scenario("pages", async (page) => {
+    const elsewhere = new Set();
+    page.on("request", (r) => {
+      if (/^https?:/.test(r.url()) && !r.url().startsWith(base)) elsewhere.add(new URL(r.url()).host);
+    });
     for (const path of ["", ...TOOL_PATHS.map((p) => `${p}/`), "email/", "generate/", "reference/"]) {
       const res = await page.goto(`${base}/${path}`);
       const headings = await page.locator("h1").count();
       check(`/${path} loads`, res.status() === 200 && headings === 1, `${res.status()}, ${headings} h1`);
     }
+    check("no page asks another site for anything", elsewhere.size === 0, [...elsewhere].join(", "));
     await page.goto(base);
     const links = await page.locator("main a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
     const missing = TOOL_PATHS.filter((p) => !links.includes(`/${p}/`));

@@ -40,7 +40,7 @@ tst.dev is a static site. The tools run in your browser, and CloudFront access l
 
 - The Domain Inspector is the one tool that makes network requests. When you click, your browser sends the domain to the resolver you chose (Cloudflare by default, Google as an alternative, shown in the UI) and, for certificates, to crt.sh's public certificate-transparency index. The optional DKIM selector check uses the same resolver.
 - The only storage is the opt-in Remember feature: when it is on for a tool, that tool saves its inputs to `localStorage`, and turning it off deletes them. The home page, the JWT Inspector and the password tool don't have it, because secrets get pasted there.
-- Pageview analytics are optional at build time: the Fathom script (cookieless) is included only when `NEXT_PUBLIC_FATHOM_SITE_ID` is set. It skips browsers that send Do Not Track, and the footer says it's there.
+- There are no cookies and no analytics scripts.
 
 The site sets no security headers; the CDN is the place to add them. Attach a response-headers policy that includes:
 
@@ -48,14 +48,13 @@ The site sets no security headers; the CDN is the place to add them. Attach a re
 X-Content-Type-Options: nosniff
 Referrer-Policy: no-referrer
 X-Frame-Options: DENY
-Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.usefathom.com; connect-src 'self' https://cdn.usefathom.com https://cloudflare-dns.com https://dns.google https://crt.sh; img-src 'self' data: https://cdn.usefathom.com; style-src 'self' 'unsafe-inline'; font-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://cloudflare-dns.com https://dns.google https://crt.sh; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 ```
 
 Notes on the policy:
 
 - `script-src 'unsafe-inline'` is required: the static export inlines its route payload scripts, and the redirect stubs for the old `/uuid/`, `/status/`, and `/ip/` URLs use inline scripts. `style-src 'unsafe-inline'` is needed by CodeMirror.
-- The `connect-src` list names exactly the hosts the browser may contact: the two resolvers, crt.sh, and the Fathom script. Update it together with any change to a tool's network hosts.
-- If you build without analytics, drop the three `https://cdn.usefathom.com` entries from `script-src`, `connect-src`, and `img-src`.
+- The `connect-src` list names exactly the hosts the browser may contact: the two resolvers and crt.sh. Update it together with any change to a tool's network hosts.
 
 ## Running locally
 
@@ -87,7 +86,7 @@ npm run build   # static export to out/
 
 For an S3 + CloudFront deployment the usual pieces are: a private bucket with origin access control, a distribution with your certificate, the viewer-request function, the error responses, and the response-headers policy above.
 
-`deploy.sh` automates that path. It reads `BUCKET`, `DIST_ID`, and the optional `FATHOM_SITE_ID` from the environment, or from a `deploy.env` file next to the script (copy `deploy.env.example` to `deploy.env` and fill in the values). It builds (skip with `--no-build`), syncs `out/` to the bucket, and creates a `/*` invalidation. It needs awscli v2 with `s3:PutObject`, `s3:DeleteObject`, and `s3:ListBucket` on the bucket and `cloudfront:CreateInvalidation` and `cloudfront:GetInvalidation` on the distribution.
+`deploy.sh` automates that path. It reads `BUCKET` and `DIST_ID` from the environment, or from a `deploy.env` file next to the script (copy `deploy.env.example` to `deploy.env` and fill in the values). It builds (skip with `--no-build`), syncs `out/` to the bucket, and creates a `/*` invalidation. It needs awscli v2 with `s3:PutObject`, `s3:DeleteObject`, and `s3:ListBucket` on the bucket and `cloudfront:CreateInvalidation` and `cloudfront:GetInvalidation` on the distribution.
 
 ## Project layout
 

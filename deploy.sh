@@ -6,9 +6,9 @@
 #   ./deploy.sh             build + sync + invalidate
 #   ./deploy.sh --no-build  sync + invalidate only (deploy an existing out/)
 #
-# BUCKET, DIST_ID, and the optional FATHOM_SITE_ID come from the environment;
-# anything unset falls back to a deploy.env file next to this script (the
-# environment wins). Copy deploy.env.example to deploy.env and fill it in.
+# BUCKET and DIST_ID come from the environment; anything unset falls back to
+# a deploy.env file next to this script (the environment wins). Copy
+# deploy.env.example to deploy.env and fill it in.
 #
 # Requires: npm, awscli v2 with credentials authorized for the bucket and
 # the CloudFront distribution (s3:PutObject/s3:ListBucket/s3:DeleteObject on
@@ -22,29 +22,20 @@ cd "$(dirname "$0")"
 # environment values so they win over the file.
 _env_bucket="${BUCKET:-}"
 _env_dist="${DIST_ID:-}"
-_env_fathom="${FATHOM_SITE_ID:-}"
 if [ -f deploy.env ]; then
   # shellcheck disable=SC1091
   . ./deploy.env
 fi
 if [ -n "$_env_bucket" ]; then BUCKET="$_env_bucket"; fi
 if [ -n "$_env_dist" ]; then DIST_ID="$_env_dist"; fi
-if [ -n "$_env_fathom" ]; then FATHOM_SITE_ID="$_env_fathom"; fi
 
 BUCKET="${BUCKET:-}"
 DIST_ID="${DIST_ID:-}"
-FATHOM_SITE_ID="${FATHOM_SITE_ID:-}"
 
 if [ -z "$BUCKET" ] || [ -z "$DIST_ID" ]; then
   echo "error: BUCKET and DIST_ID must be set in the environment or in deploy.env" >&2
   echo "       copy deploy.env.example to deploy.env and fill in the values" >&2
   exit 1
-fi
-
-if [ -n "$FATHOM_SITE_ID" ]; then
-  export NEXT_PUBLIC_FATHOM_SITE_ID="$FATHOM_SITE_ID"
-else
-  echo "==> No FATHOM_SITE_ID set; building without analytics"
 fi
 
 BUILD=1
